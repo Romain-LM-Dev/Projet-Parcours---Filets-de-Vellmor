@@ -42,8 +42,8 @@ economy:
   price_per_tonne: 100        # écus
   upkeep_per_season: 100      # coût de la vie d'une famille, hors bateau (écus par saison)
   # Les bateaux : `capacity` = prise maximale d'un pêcheur par saison (tonnes) ; `upkeep` = entretien du bateau (écus par saison,
-  # en plus de la vie). Toutes les sorties ensemble sont aussi plafonnées à la moitié du lac : la part d'un bateau est
-  # proportionnelle à sa capacité (6,25 t pour une chaloupe quand huit chaloupes se partagent un lac de 100 t).
+  # en plus de la vie). Toutes les sorties ensemble sont aussi plafonnées à `hold_fraction` du lac : la part d'un bateau est
+  # proportionnelle à sa capacité (6 t pour une chaloupe quand huit chaloupes se partagent un lac de 60 t).
   boats:
     barque: {capacity: 4.0, upkeep: 20}
     chaloupe: {capacity: 7.0, upkeep: 50}
@@ -51,7 +51,9 @@ economy:
   min_catch: 1                # prise minimale visée d'une sortie (tonnes) : on ne part pas pour rien
   # Ce que le lac laisse prendre : un bateau rapporte au plus sa cale, et au plus cette part du poisson qu'il y a dans son lac, partagée
   # entre les bateaux du lac en proportion de leur cale (voir `World.hold_of`). Un lac qui se vide laisse donc de moins en moins prendre.
-  hold_fraction: 0.5
+  # Cette part est aussi la réserve pêchable commune du lac pour la saison : `hold_fraction` × son poisson à l'ouverture, où locaux
+  # et visiteurs puisent ensemble (`World.land_outing`).
+  hold_fraction: 0.8
   # Pêcher dans un autre lac que celui de son village (voir `World.lake_options`) : `travel_days` jours de route pour traverser toute
   # la carte, à l'aller ; chaque sortie dure alors sa pêche + 2 × route jours (le temps passé en mer se paie en sorties en moins) ;
   # et la route coûte `travel_cost` écus par jour de mer, à chaque sortie
@@ -73,6 +75,10 @@ scenario:
   # Au conseil de la vallée, chaque village est représenté par un élu : ses pêcheurs le choisissent à chaque saison selon la
   # confiance qu'ils lui font. Les autres villageois n'y vont pas (ils en apprennent les décisions). all : tous les pêcheurs y vont.
   council: delegates          # delegates | all
+  # Le repère des anciens (« laisse le lac à moitié ») annonce le surplus du lac en tonnes, puis par pêcheur (« soit X t par pêcheur »).
+  # false : plus de chiffres par pêcheur (le surplus en tonnes, ce que le lac rend au mieux et la maxime restent) : sert à mesurer
+  # le poids de ces chiffres, par comparaison de deux parties.
+  elders_per_fisher: true
   # Chaque pêcheur déclare sa prise à l'ancien en rentrant, et peut mentir : seuls lui et le joueur connaissent la vraie.
   catches_visible: true       # les déclarations sont-elles connues de toute la vallée (sinon : du seul hameau) ?
   # Les mensonges se découvrent sur des indices, pas au hasard. Le lac a une zone par village (sa rive) et le large :

@@ -279,13 +279,13 @@ class World:
         self.reps: dict[str, str] = {}           # village -> pêcheur élu pour le représenter au conseil
         self.last_council: Assembly | None = None    # le dernier conseil de la vallée : les absents en apprennent la suite
         # les bateaux : la prise d'un pêcheur ne dépasse ni la cale de son bateau, ni sa part du poisson qu'il y a dans son lac (au
-        # plus `economy.hold_fraction`, la moitié, du stock actuel, partagée entre les bateaux du lac en proportion de leur cale :
+        # plus `economy.hold_fraction` (0,8 par défaut) du stock actuel, partagée entre les bateaux du lac en proportion de leur cale :
         # voir `hold_of`) ; au moins la prise minimale visée
         self.boats = self.econ["boats"]
         self.boat_cap = {a.id: float(self.boats[a.profile.boat]["capacity"]) for a in self.fishers}
         self.lake_boats = {name: sum(self.boat_cap[a.id] for a in self.fishers if self.lake_of_hamlet[a.profile.hamlet] == name)
                            for name in self.lakes}
-        self.hold_fraction = float(self.econ.get("hold_fraction", 0.5))
+        self.hold_fraction = float(self.econ.get("hold_fraction", 0.8))
         self.travel_days = float(self.econ.get("travel_days", 1.5))      # jours de route pour traverser toute la carte
         self.travel_price = float(self.econ.get("travel_cost", 10.0))    # écus par jour de mer
         self.hold = {a.id: self.hold_of(a, self.lake_of(a).capacity) for a in self.fishers}     # au mieux : le lac plein
@@ -488,8 +488,8 @@ class World:
 
     def hold_of(self, agent: Agent, stock: float | None = None, lake: Lake | None = None) -> float:
         """Ce qu'un bateau peut rapporter de la saison : sa cale (sa taille), et sa part du poisson qu'il y a dans le lac : au plus
-        `economy.hold_fraction` (la moitié) du stock de son lac, partagée entre les bateaux de ce lac en proportion de leur cale.
-        Un lac plein donne à chacun sa part de la moitié ; un lac à moitié vide, la moitié de cela ; les gros bateaux en prennent plus
+        `economy.hold_fraction` (0,8 par défaut) du stock de son lac, partagée entre les bateaux de ce lac en proportion de leur cale.
+        Un lac plein donne à chacun sa part de cette fraction ; un lac à moitié vide, la moitié de cela ; les gros bateaux en prennent plus
         que les petits, et plus il y a de bateaux sur un lac, moins chacun en a. `stock` : le stock que l'on suppose (l'estimation du
         pêcheur quand il planifie, le stock réel quand la prise est rapportée) ; à défaut, celui du lac."""
         lake = lake or self.lake_of(agent)           # (`lake` : un autre que le sien, où il va pêcher ; la part reste celle des bateaux du lac)
@@ -1372,6 +1372,7 @@ class World:
             "season": season, "stock_estimate": est, "role": p.role,
             "capacity": lake.capacity, "collapse_ratio": lake.collapse_ratio, "stock_history": history,
             "n_fishers": self.lake_fishers[lake.name], "_entry": entry, "villages": self.hamlets,
+            "elders_per_fisher": bool(self.scn.get("elders_per_fisher", True)),
             **({"lake_name": lake.label, "world": self.world_text(agent)} if self.multi else {}),
             "wealth": wealth, "upkeep": upkeep, "debt_payment": p.debt_payment,
             "price": self.econ["price_per_tonne"], "boat_capacity": hold, "boat": p.boat,

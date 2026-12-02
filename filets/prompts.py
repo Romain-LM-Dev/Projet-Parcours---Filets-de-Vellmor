@@ -33,6 +33,9 @@ BRIEF_STYLE = " Sois très bref : une seule phrase courte (20 mots au plus) pour
 
 # longueur de réponse permise (tokens) : assez pour un JSON complet, pas pour un discours
 BRIEF_MAX_TOKENS = {"catch": 125, "plan": 150, "speak": 200}
+# plusieurs lacs : le champ `lac` en plus. Mesuré (partie verif-corrections-3lacs, s2_failures.jsonl) : les réponses coupées à 125
+# jetons l'étaient dans leur dernier champ, à 5-20 jetons de la fin ; la longueur ne dépend pas du nombre de lacs
+BRIEF_LAKE_EXTRA_TOKENS = 40
 
 
 def is_brief(cfg_llm: dict) -> bool:
@@ -253,8 +256,9 @@ def surplus_line(obs: dict) -> str:
     if not cap:
         return ""
     half, n = cap / 2, obs.get("n_fishers")
+    per = n if obs.get("elders_per_fisher", True) else None       # `scenario.elders_per_fisher: false` : sans les chiffres par pêcheur
     surplus = max(0.0, obs["stock_estimate"] - half)
-    each = f", soit {surplus / n:.1f} t par pêcheur (vous êtes {n})" if n else ""
+    each = f", soit {surplus / per:.1f} t par pêcheur (vous êtes {per})" if per else ""
     # sans cette phrase, sur un lac plein, la vallée votait 2 t chacun pour 6 t de surplus par pêcheur : du poisson perdu
     full = (" Bien rempli, le lac ne se repeuple presque plus : ce surplus, on peut le pêcher sans l'abîmer."
             if obs["stock_estimate"] >= 0.75 * cap else "")
@@ -262,7 +266,7 @@ def surplus_line(obs: dict) -> str:
     # (1 t chacun à 60 %) et les règles votées étaient plus dures que ce que le lac supporte
     r = obs.get("growth")
     best = f" À la moitié, il se repeuple le plus vite : environ {r * cap / 4:.0f} t par saison" + \
-        (f", soit {r * cap / 4 / n:.1f} t par pêcheur" if n else "") + "." if r else ""
+        (f", soit {r * cap / 4 / per:.1f} t par pêcheur" if per else "") + "." if r else ""
     return (f"Repère des anciens : il y a {surplus:.0f} tonnes au-dessus de la moitié du lac ({half:.0f} t){each}.{full}{best} "
             "Ce qu'on prend sous la moitié, le lac ne le rend pas vite.\n")
 

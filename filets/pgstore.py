@@ -64,6 +64,7 @@ CREATE VIEW v_season_indicators AS
          (i.values_json->>'norm_index')::float8 AS norm_index, (i.values_json->>'norm_agreement')::float8 AS norm_agreement,
          (i.values_json->>'norm_compliance')::float8 AS norm_compliance, (i.values_json->>'catch_cv')::float8 AS catch_cv,
          (i.values_json->>'promise_kept_rate')::float8 AS promise_kept_rate,
+         (i.values_json->>'harvest_msy')::float8 AS harvest_msy, (i.values_json->>'plans_at_cap')::float8 AS plans_at_cap,
          (i.values_json->>'llm_calls')::float8 AS llm_calls, (i.values_json->>'llm_tokens')::float8 AS llm_tokens
   FROM indicators i JOIN runs r USING (run_id) WHERE i.trigger = 'season_end' AND i.replay = 0;
 """

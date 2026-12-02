@@ -64,7 +64,7 @@ fusionne ces couches, vérifie les bornes indiquées dans la colonne « Valeurs 
 | `economy.boats.<taille>.capacity` | float | barque `4.0`, chaloupe `7.0`, cotre `11.0` | t par saison | Prise maximale d'un bateau sur la saison (sa cale). |
 | `economy.boats.<taille>.upkeep` | float | barque `20`, chaloupe `50`, cotre `110` | écus par saison | Entretien du bateau, en plus de la vie. |
 | `economy.min_catch` | float | `1` | t | Prise minimale visée d'une sortie : on ne part pas pour rien. |
-| `economy.hold_fraction` | float | `0.5` | 0,05 à 1 | Part du poisson d'un lac que l'ensemble de ses bateaux peut prendre, partagée en proportion de leur cale. Un lac qui se vide laisse donc de moins en moins prendre. |
+| `economy.hold_fraction` | float | `0.8` | 0,05 à 1 | Part du poisson d'un lac que l'ensemble de ses bateaux peut prendre, partagée en proportion de leur cale. Un lac qui se vide laisse donc de moins en moins prendre. |
 | `economy.travel_days` | float | `1.5` | 0 à 10 jours simulés | Jours de route, à l'aller, pour traverser toute la carte et pêcher dans un autre lac que le sien. Une sortie dure alors 1 + 2 × route jours, et la prise s'en ressent. |
 | `economy.travel_cost` | float | `10` | 0 à 1000 écus par jour de mer | Coût de la route, à chaque sortie vers un autre lac. |
 | `economy.outings` | int | `6` | ≥ 1 | Nombre de sorties qu'un agent à règles prévoit par défaut (le pêcheur décide lui-même combien il en fait). Sert aussi à calculer la cale d'une sortie (`boat_cap × 1,5 / outings × heures / 7`) et la marge de mesure par sortie. |
@@ -77,6 +77,7 @@ fusionne ces couches, vérifie les bornes indiquées dans la colonne « Valeurs 
 |---|---|---|---|---|
 | `scenario.communication` | str | `valley` | `valley`, `hamlet`, `none` | Où l'on parle : au conseil de toute la vallée, à une veillée par village, ou nulle part (aucune règle ne peut alors être adoptée). |
 | `scenario.council` | str | `delegates` | `delegates`, `all` | Au conseil de la vallée, un élu par village (choisi à chaque saison selon la confiance) ou tous les pêcheurs. |
+| `scenario.elders_per_fisher` | bool | `true` | | Le repère des anciens (`prompts.surplus_line`) donne le surplus du lac et ce que le lac rend au mieux aussi par pêcheur (« soit X t par pêcheur »). `false` : sans ces chiffres par pêcheur (le surplus en tonnes, le rendement et la maxime restent) ; sert à mesurer leur poids par comparaison. |
 | `scenario.catches_visible` | bool | `true` | | Les prises déclarées à l'ancien sont connues de toute la vallée (sinon du seul village). |
 | `scenario.detection.patrol` | float | `0.9` | part | Chance que la patrouille repère une barque qu'elle croise. |
 | `scenario.detection.patrol_error` | float | `0.12` | part | Erreur relative de la patrouille sur la charge mesurée. |
@@ -331,7 +332,7 @@ Le monde d'une partie : il tient la vallée (villages, lacs, pêcheurs, ancien),
 | `boats` | `any` | `{classe: {capacity, upkeep}}` | Les bateaux de la configuration (`economy.boats`). `capacity` en tonnes par saison, `upkeep` en écus par saison. |
 | `boat_cap` | `dict` | `{id de pêcheur: tonnes}` | La cale du bateau de chaque pêcheur : sa prise maximale par saison. |
 | `lake_boats` | `dict` | `{nom du lac: tonnes}` | Somme des cales des bateaux de chaque lac. Elle sert à partager le poisson du lac entre les bateaux. |
-| `hold_fraction` | `float` | part de 0 à 1 | Part du stock d'un lac que tous les bateaux ensemble peuvent prendre (`economy.hold_fraction`, 0,5 par défaut). |
+| `hold_fraction` | `float` | part de 0 à 1 | Part du stock d'un lac que tous les bateaux ensemble peuvent prendre (`economy.hold_fraction`, 0,8 par défaut). |
 | `travel_days` | `float` | jours | Jours de route pour traverser toute la carte, à l'aller (`economy.travel_days`, 1,5). |
 | `travel_price` | `float` | écus par jour de mer | Coût de la route pour pêcher dans un autre lac (`economy.travel_cost`, 10). |
 | `hold` | `dict` | `{id de pêcheur: tonnes}` | Ce que chaque pêcheur pourrait rapporter au mieux, lac plein : le minimum entre sa cale et sa part du lac. Sert à fixer `max_catch` et `min_catch`. |
@@ -1326,6 +1327,7 @@ Calcule les indicateurs à partir des seuls événements d'un run (stock, normes
 | `skipped` | `int` | nombre d'événements | Événements ignorés parce qu'ils sont arrivés sans le `run_start` de leur run. |
 | `capacity` | `float` | tonnes | Capacité du lac (`lake.capacity` du `run_start`). Sert à calculer la part de stock. |
 | `msy` | `float` | tonnes par saison | Prise durable maximale du lac (`sustainable_yield` du `run_start`). |
+| `plans_cap` | `dict` | `{saison: [bool]}` | Pour chaque plan de saison d'un pêcheur à IA (`decision`, `decision_type` `plan`, avec son `cap`), vrai si sa valeur atteint au moins 95 % de ce plafond. Donne `plans_at_cap` (part de vrai) et `plans_llm` (leur nombre) à la fin de la saison ; les agents à règles ne sont pas comptés. |
 | `fishers` | `dict` | `{id du pêcheur: fiche}` | Les pêcheurs du `run_start` (fiche d'agent), dont la richesse est mise à jour à chaque vente et fin de saison. |
 | `stock` | `float` | tonnes | Stock de poisson courant, mis à jour par `lake_update` et `season_end`. |
 | `season` | `int` | numéro de saison | La saison en cours, prise au dernier `season_start`. |

@@ -68,6 +68,8 @@ CREATE VIEW v_season_indicators AS
          json_extract(i.values_json,'$.norm_compliance') AS norm_compliance,
          json_extract(i.values_json,'$.catch_cv') AS catch_cv,
          json_extract(i.values_json,'$.promise_kept_rate') AS promise_kept_rate,
+         json_extract(i.values_json,'$.harvest_msy') AS harvest_msy,
+         json_extract(i.values_json,'$.plans_at_cap') AS plans_at_cap,
          json_extract(i.values_json,'$.llm_calls') AS llm_calls,
          json_extract(i.values_json,'$.llm_tokens') AS llm_tokens
   FROM indicators i JOIN runs r USING(run_id) WHERE i.trigger='season_end' AND i.replay=0;

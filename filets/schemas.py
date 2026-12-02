@@ -80,6 +80,7 @@ PAYLOADS: dict[str, dict] = {
          "lake": STR_OR_NULL,           # prise, plusieurs lacs : le lac où il a choisi de pêcher, s'il n'est pas le sien
          "place": {"enum": ["rive", "large", "voisine"]},      # où il pêche (sa rive, le large de son lac, la rive d'un autre village)
          "outings": INT,                # plan, sorties limitées par une règle : le nombre de sorties qu'il fait
+         "cap": NUM,                    # plan : le plafond de sa saison (ce que son bateau et sa part du lac lui permettent de viser)
          # une sortie (decision_type « catch ») ou le plan (« plan ») : dans combien d'heures il part (None : plus cette saison), pour
          # combien d'heures de pêche (3 courte, 7 longue), et pourquoi le réflexe ou le grand modèle l'a décidée (`system`)
          "delay_h": NUM_OR_NULL, "hours": NUM, "routing": STR},

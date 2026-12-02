@@ -101,6 +101,8 @@ async def _ask_llm(world, agent: Agent, purpose: str, messages: list[dict], stat
         hint["max_tokens"] = prompts.REFLEX_MAX_TOKENS
     elif brief:
         hint["max_tokens"] = prompts.BRIEF_MAX_TOKENS[purpose]       # réflexion rapide : réponse courte, appel plus court
+        if purpose in ("catch", "plan") and state.get("lake_labels"):
+            hint["max_tokens"] += prompts.BRIEF_LAKE_EXTRA_TOKENS    # plusieurs lacs : le champ `lac` ne doit pas couper la réponse
     if temperature is not None:
         hint["temperature"] = temperature
     tier = agent.profile.tier
@@ -230,7 +232,7 @@ async def decide_plan(world, agent: Agent, horizon: float) -> Outcome:
         lake_text = f" ; il pêche dans {prompts.lake_ref(there['label'])} : {why_lake}" if there else ""
         dec = world.events.emit("decision", {**common, "justification": f"Règle appliquée : {rule} ; {drule}{xrule}{lake_text}.",
                                              "rule": rule, "value": v, "declared": said, "fallback": False, "model": None,
-                                             "tier": None, "llm_call_id": None, "delay_h": nxt["delay_h"], "hours": nxt["hours"],
+                                             "tier": None, "llm_call_id": None, "delay_h": nxt["delay_h"], "hours": nxt["hours"], "cap": plan["hold"],
                                              **({"place": extras["place"]} if "place" in extras else {}),
                                              **({"outings": extras["outings"]} if "outings" in extras else {}),
                                              **({"lake": where} if where else {})}, actor=agent.id)
@@ -293,7 +295,7 @@ async def decide_plan(world, agent: Agent, horizon: float) -> Outcome:
         nxt["delay_h"] = None                       # pas de prise prévue : il ne sort pas
     dec = world.events.emit("decision", {**common, "justification": just or "(sans justification)", "rule": rule,
                                          "value": v, "declared": said, "fallback": fallback, "model": res.model, "system": system,
-                                         "tier": res.tier, "llm_call_id": res.call_id, "delay_h": nxt["delay_h"], "hours": LONG_H,
+                                         "tier": res.tier, "llm_call_id": res.call_id, "delay_h": nxt["delay_h"], "hours": LONG_H, "cap": plan["hold"],
                                          "out_of_role": flags.get("out_of_role", False), **extras,
                                          **({"lake": where} if where else {})}, actor=agent.id)
     _note_observation(obs, dec)

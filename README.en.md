@@ -277,9 +277,9 @@ for newcomers. Three boat sizes (`economy.boats`):
 | cutter | 11 t | 110 écus | 210 écus |
 
 **What the lake lets you take.** A fisher's catch exceeds neither their boat's hold nor their share of the **fish there is** in their
-lake at the opening of the season: at most `economy.hold_fraction` (half) of the stock, shared among the boats of the lake **in proportion
-to their hold** (`World.hold_of`). A full lake gives each their share of the half (6.25 t for a launch when eight launches share
-100 t); a half-empty lake, half of that; a cutter takes more than a rowboat, and the more boats there are on a lake,
+lake at the opening of the season: at most `economy.hold_fraction` (0.8 by default) of the stock, shared among the boats of the lake **in proportion
+to their hold** (`World.hold_of`). A full lake gives each their share of the 80% (6 t for a launch when eight launches share
+60 t); a half-empty lake, half of that; a cutter takes more than a rowboat, and the more boats there are on a lake,
 the less each one gets. The prompt tells the fisher ("you can aim from 1 to X t", based on what they think they see of the lake); the lake itself decides when
 the boat returns (a fisher who underestimates or overestimates the lake finds out). This share therefore drops with the fish: a lake being
 emptied lets you take less and less (with `hold_fraction: 1`, all the fish is within reach). A rule applies per fisher, whatever
@@ -760,6 +760,10 @@ of savings (Gini), incidents by type, LLM calls and tokens, temporal consistency
 average staleness (gap between the lake observed and the lake at the moment the catch applies), and
 lag between an event and the indicator it produces (`lag_s`, C7). Each indicator carries the
 list of raw events that produced it (F6).
+
+**Restraint.** `harvest_msy`: the season's catch divided by the sustainable yield (`msy`, summed over lakes); `plans_at_cap`: the share of
+the season plans of the LLM fishers that aim at 95% or more of their boat's ceiling (`cap` of the plan; `plans_llm`: how many plans). Rule-based
+agents are not counted. The `v_season_indicators` views expose them.
 
 **Verifiable figures.** Each percentage is published with its counts (`norm_supporters`, `norm_compliers`,
 `norm_concerned`, `fishers`, `promises_kept`, `promises`): Godot shows "6 sur 9 la respectent" (6 out of 9 respect it) under "67 %".

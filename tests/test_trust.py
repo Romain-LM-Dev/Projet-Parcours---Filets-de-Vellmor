@@ -97,7 +97,7 @@ def test_others_only_ever_know_what_the_liar_declared(tmp_path):
 
 
 def test_a_neighbour_who_saw_the_boat_exposes_the_lie_and_the_cheater_keeps_quiet(tmp_path):
-    world, events, requests = game(tmp_path, "voisins", NEIGHBOURS)
+    world, events, requests = game(tmp_path, "voisins", NEIGHBOURS, economy__hold_fraction=0.5)
     elwen, mathis = elwen_of(world), named(world, "Mathis").id
     [found, *_] = kinds(events, "lie_discovered")
     d = found["payload"]

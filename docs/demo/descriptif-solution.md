@@ -97,7 +97,7 @@ Le poisson se vend 100 écus la tonne ; le coût de la vie est de 100 écus par 
 | chaloupe | 7 t | 50 écus |
 | cotre | 11 t | 110 écus |
 
-La prise d'un pêcheur ne dépasse ni la cale de son bateau ni sa part du poisson de son lac : au plus `economy.hold_fraction` (0,5) du stock, partagé entre les bateaux du lac en proportion de leur cale. Un lac qui se vide laisse donc prendre de moins en moins. Une sortie rapporte au moins `economy.min_catch` (1 t).
+La prise d'un pêcheur ne dépasse ni la cale de son bateau ni sa part du poisson de son lac : au plus `economy.hold_fraction` (0,8) du stock, partagé entre les bateaux du lac en proportion de leur cale. Un lac qui se vide laisse donc prendre de moins en moins. Une sortie rapporte au moins `economy.min_catch` (1 t).
 
 ### 3.7 Les trajets entre lacs
 

@@ -46,7 +46,7 @@ def test_a_quota_or_a_promise_below_the_minimum_counts_as_the_minimum(tmp_path):
 
 # ---------------------------------------------------------------- au plus capacité du lac / (2 × pêcheurs)
 def test_no_trip_takes_more_than_the_lake_capacity_over_twice_the_fishers(tmp_path):
-    events = play(tmp_path, run_id="plafond", seasons=3)
+    events = play(tmp_path, run_id="plafond", seasons=3, economy__hold_fraction=0.5)
     start = events[0]["payload"]
     limit = start["lake"]["capacity"] / (2 * start["population"]["fishers"])
     catches = [e["payload"] for e in events if e["type"] == "catch"]
@@ -54,7 +54,7 @@ def test_no_trip_takes_more_than_the_lake_capacity_over_twice_the_fishers(tmp_pa
 
 
 def test_a_quota_or_a_promise_above_the_limit_counts_as_the_limit(tmp_path):
-    world, asm = world_with_assembly(tmp_path)
+    world, asm = world_with_assembly(tmp_path, economy__hold_fraction=0.5)
     a, b = world.fishers[:2]
     speak(world, asm, a, proposition_quota=9.0)
     speak(world, asm, b, promesse=8.0)

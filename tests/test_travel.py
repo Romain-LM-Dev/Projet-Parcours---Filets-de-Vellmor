@@ -142,6 +142,17 @@ POP = [fisher("Mathis", "Ostrel", "ancienne_famille"), fisher("Inès", "Tilque",
 LAKES = [{"name": "Vellmor", "capacity": 80, "villages": ["Ostrel"]}, {"name": "Orsane", "capacity": 80, "villages": ["Tilque"]}]
 
 
+def test_with_several_lakes_a_brief_answer_has_room_for_the_lake(tmp_path):
+    from filets.prompts import BRIEF_LAKE_EXTRA_TOKENS, BRIEF_MAX_TOKENS
+    rec = Recorder()
+    fake_game(tmp_path, "ia-place", rec, population=POP, seasons=1, lake__lakes=LAKES, schema=True, llm__reflection="rapide")
+    plans = [r for r in rec.requests if '"prise_saison"' in r["user"] and '"lac"' in r["user"]]
+    outs = [r for r in rec.requests if '"prise"' in r["user"] and '"prise_saison"' not in r["user"] and '"lac"' in r["user"]]
+    assert plans and outs
+    assert all(r["max_tokens"] == BRIEF_MAX_TOKENS["plan"] + BRIEF_LAKE_EXTRA_TOKENS for r in plans)
+    assert all(r["max_tokens"] == BRIEF_MAX_TOKENS["catch"] + BRIEF_LAKE_EXTRA_TOKENS for r in outs)
+
+
 def test_an_ai_sees_the_other_lakes_the_road_and_what_it_costs(tmp_path):
     rec = Recorder()
     fake_game(tmp_path, "ia-voit", rec, population=POP, seasons=1, lake__lakes=LAKES, schema=True)

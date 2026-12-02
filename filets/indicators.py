@@ -65,6 +65,7 @@ class IndicatorEngine:
         self.collapsed = False                      # la vallée est effondrée quand TOUS ses lacs le sont (comme le moteur)
         self.lakes: dict[str, dict] = {}            # (plusieurs lacs) nom -> {label, capacity, stock, collapsed}
         self.lake_catch: dict[int, dict[str, float]] = defaultdict(lambda: defaultdict(float))     # saison -> lac -> prises
+        self.plans_cap: dict[int, list[bool]] = defaultdict(list)     # saison -> pour chaque plan d'un pêcheur à IA : atteint-il 95 % de son plafond ?
 
     # ------------------------------------------------------------------ ingestion
     def ingest(self, ev: dict) -> dict | None:
@@ -123,6 +124,8 @@ class IndicatorEngine:
                 self.fishers[p["agent"]]["wealth"] = p["wealth"]      # l'inégalité suit les ventes, pas seulement les bilans
         elif t == "decision":
             h = p["info_horizon"]
+            if p.get("decision_type") == "plan" and p.get("agent_kind") == "llm" and p.get("value") is not None and (p.get("cap") or 0) > 0:
+                self.plans_cap[ev["season"]].append(p["value"] >= 0.95 * p["cap"])        # (les plans des agents à règles ne sont pas comptés)
             if ev["sim_time"] + 1e-6 < h:
                 self.temporal_violations += 1
             for uid in p["used_event_ids"]:
@@ -224,6 +227,11 @@ class IndicatorEngine:
             "season": season,
             "total_catch": round(sum(vals), 3),
             "msy": round(self.msy, 3),
+            # la retenue : la pêche de la saison face au rendement durable (somme des lacs), et la part des plans des pêcheurs à IA
+            # qui visent le plafond de leur bateau (>= 95 %) ; `plans_llm` : combien de plans derrière cette part
+            "harvest_msy": round(sum(vals) / self.msy, 4) if self.msy > 0 else None,
+            "plans_at_cap": round(sum(self.plans_cap[season]) / len(self.plans_cap[season]), 4) if self.plans_cap[season] else None,
+            "plans_llm": len(self.plans_cap[season]),
             "catch_cv": round(cv, 4),
             "norm_agreement": round(agreement, 4),
             "norm_compliance": round(compliance, 4),

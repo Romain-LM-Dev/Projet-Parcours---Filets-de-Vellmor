@@ -99,7 +99,7 @@ def normalize(cfg: dict) -> dict:
         v = cfg["economy"].get(key, 0.0)
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= hi:
             raise ValueError(f"economy.{key} doit être un nombre entre 0 et {hi:g}")
-    hold = cfg["economy"].get("hold_fraction", 0.5)
+    hold = cfg["economy"].get("hold_fraction", 0.8)
     if isinstance(hold, bool) or not isinstance(hold, (int, float)) or not 0.05 <= hold <= 1.0:
         raise ValueError("economy.hold_fraction doit être un nombre entre 0,05 et 1")
     t = cfg["time"]

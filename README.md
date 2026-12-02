@@ -277,9 +277,9 @@ pour les nouveaux venus. Trois tailles de bateaux (`economy.boats`) :
 | cotre | 11 t | 110 écus | 210 écus |
 
 **Ce que le lac laisse prendre.** La prise d'un pêcheur ne dépasse ni la cale de son bateau, ni sa part du **poisson qu'il y a** dans son
-lac à l'ouverture de la saison : au plus `economy.hold_fraction` (la moitié) du stock, partagée entre les bateaux du lac **en proportion
-de leur cale** (`World.hold_of`). Un lac plein donne à chacun sa part de la moitié (6,25 t pour une chaloupe quand huit chaloupes se
-partagent 100 t) ; un lac à moitié vide, la moitié de cela ; un cotre en prend plus qu'une barque, et plus il y a de bateaux sur un lac,
+lac à l'ouverture de la saison : au plus `economy.hold_fraction` (0,8 par défaut) du stock, partagée entre les bateaux du lac **en proportion
+de leur cale** (`World.hold_of`). Un lac plein donne à chacun sa part des 80 % (6 t pour une chaloupe quand huit chaloupes se
+partagent 60 t) ; un lac à moitié vide, la moitié de cela ; un cotre en prend plus qu'une barque, et plus il y a de bateaux sur un lac,
 moins chacun en a. L'invite le dit au pêcheur (« tu peux viser de 1 à X t », d'après ce qu'il croit voir du lac), le lac, lui, tranche au
 retour de la barque (un pêcheur qui sous-estime ou surestime le lac le découvre). Cette part baisse donc avec le poisson : un lac qu'on
 vide laisse prendre de moins en moins (avec `hold_fraction: 1`, tout le poisson est à portée). Une règle vaut par pêcheur, quelle que
@@ -776,6 +776,10 @@ des avoirs (Gini), incidents par type, appels et tokens LLM, violations de cohé
 obsolescence moyenne (écart entre le lac observé et le lac au moment où la prise s'applique), et
 décalage entre un événement et l'indicateur qu'il produit (`lag_s`, C7). Chaque indicateur porte la
 liste des événements bruts qui l'ont produit (F6).
+
+**La retenue.** `harvest_msy` : la pêche de la saison divisée par le rendement durable (`msy`, somme des lacs) ; `plans_at_cap` : la part
+des plans de saison des pêcheurs à IA qui visent au moins 95 % du plafond de leur bateau (`cap` du plan ; `plans_llm` : combien de plans). Les agents à
+règles ne sont pas comptés. Les vues `v_season_indicators` les exposent.
 
 **Des chiffres vérifiables.** Chaque pourcentage est publié avec ses effectifs (`norm_supporters`, `norm_compliers`,
 `norm_concerned`, `fishers`, `promises_kept`, `promises`) : Godot affiche « 6 sur 9 la respectent » sous « 67 % ».

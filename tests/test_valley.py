@@ -124,11 +124,11 @@ def custom(*boats):
 
 def test_a_bigger_boat_holds_more_within_half_the_lake(tmp_path):
     world = make_world(tmp_path, "cale", population__custom=custom("barque", "chaloupe", "cotre"), population__elder=False,
-                       lake__capacity=100.0)[0]
+                       lake__capacity=100.0, economy__hold_fraction=0.5)[0]
     holds = [world.hold[a.id] for a in world.fishers]
     assert holds == [4.0, 7.0, 11.0]                                         # le lac est assez grand : la cale limite
     crowded = make_world(tmp_path, "cale2", population__custom=custom("barque", "chaloupe", "cotre"), population__elder=False,
-                         lake__capacity=22.0)[0]
+                         lake__capacity=22.0, economy__hold_fraction=0.5)[0]
     small = [crowded.hold[a.id] for a in crowded.fishers]
     assert sum(small) == pytest.approx(11.0) and small[0] < small[1] < small[2]            # la moitié du lac, au prorata des cales
     assert small[2] / small[0] == pytest.approx(11 / 4)

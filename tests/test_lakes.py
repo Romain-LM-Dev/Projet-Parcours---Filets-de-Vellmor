@@ -23,7 +23,7 @@ def kinds(events, kind):
 def test_the_limit_follows_the_fish_in_the_lake_and_the_size_of_the_boats(tmp_path):
     """Au plus la moitié du poisson du lac, partagée entre les bateaux en proportion de leur cale : un lac plein donne l'ancienne
     part (capacité / 2 / pêcheurs), un lac à moitié vide la moitié de cela, un gros bateau plus qu'un petit."""
-    world, bus, _ = make_world(tmp_path, "cale", population__fishers=8, population__boat_mix={"barque": 0.5, "cotre": 0.5})
+    world, bus, _ = make_world(tmp_path, "cale", population__fishers=8, population__boat_mix={"barque": 0.5, "cotre": 0.5}, economy__hold_fraction=0.5)
     small = next(a for a in world.fishers if a.profile.boat == "barque")
     big = next(a for a in world.fishers if a.profile.boat == "cotre")
     assert world.hold_of(big) > world.hold_of(small)
@@ -288,7 +288,7 @@ def test_the_catalog_describes_the_lakes_the_patrols_and_their_limits():
     cat = build_catalog(load_config(None))
     assert [k["name"] for k in cat["lakes"]] == ["Vellmor"] and cat["lakes"][0]["capacity"] == 100.0
     assert cat["lakes"][0]["villages"] == cat["hamlets"] and cat["lake_names"] == LAKE_NAMES
-    assert cat["defaults"]["lakes"] == 1 and cat["defaults"]["patrols"] == 1 and cat["defaults"]["hold_fraction"] == 0.5
+    assert cat["defaults"]["lakes"] == 1 and cat["defaults"]["patrols"] == 1 and cat["defaults"]["hold_fraction"] == 0.8
     assert cat["limits"]["lakes"] == [1, 4] and cat["limits"]["patrols"] == [0, 4]
     assert cat["defaults"]["travel_days"] == 1.5 and cat["defaults"]["travel_cost"] == 10.0
 

@@ -23,7 +23,7 @@ def catches(events):
 
 def test_an_unreadable_answer_is_decided_by_the_decision_model_not_by_the_fallback_rule(tmp_path):
     s1 = FakeSystemOne(level=3)
-    world, events, _ = fake_game(tmp_path, "illisible", Recorder(prise="abc"), seasons=1, s1=s1)
+    world, events, _ = fake_game(tmp_path, "illisible", Recorder(prise="abc"), seasons=1, s1=s1, economy__hold_fraction=0.5)
     s1.close()
     decs = catches(events)
     # (le niveau 3 de sa cale : le lac a baissé pour ceux qui font leur plan plus tard)

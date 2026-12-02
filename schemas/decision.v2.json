@@ -132,6 +132,9 @@
     "outings": {
       "type": "integer"
     },
+    "cap": {
+      "type": "number"
+    },
     "delay_h": {
       "type": [
         "number",
