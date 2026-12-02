@@ -131,6 +131,73 @@ chose, c'est la décision qui vaut.
     - **Rumeurs** : celles du moteur circulent d'un village à l'autre.
     - **Visiteurs** : celui qui pêche dans le lac d'un autre village rapporte ce qu'il y a vu et entendu.
 
+#### Conception retenue pour le mode village
+
+Validée le 2 décembre 2026. En mode `valley` (conseil des élus), rien ne change.
+
+1. **Diffusion restreinte.**
+   - Aujourd'hui, `establish` (mensonge ou infraction établis), `close_sanctions` (exclusions) et le bilan du lac font
+     retenir le fait à **tous** les agents de la vallée.
+   - En mode village, ces faits vont seulement :
+     - à la personne concernée, qui est toujours prévenue d'une décision qui la vise ;
+     - à l'ancien et à ceux de sa veillée ;
+     - aux élus, avant les veillées.
+   - Les décisions d'une veillée (règles, exclusions) vont à ses participants et à la personne visée. L'ancien les apprend
+     à la fin des veillées et les fait porter aux élus pour la saison suivante.
+   - La patrouille reste connue de tous, puisque tout le monde la voit sur le lac.
+2. **Élus.**
+   - `elect` tourne aussi en mode village, à chaque saison, avec les mêmes bulletins.
+   - Les textes de l'élection disent « l'élu de ton village, à qui l'ancien fait porter les faits », et non plus « le
+     conseil de la vallée ».
+   - Le texte du monde du mode village dit cette coutume, pour que tous la connaissent.
+3. **Le relais de l'élu est explicite.**
+   - À sa veillée, l'élu reçoit la liste des faits que l'ancien lui a fait porter.
+   - Un champ de sa réponse dit lesquels il rapporte : aucun, certains ou tous. Son message reste libre.
+   - Un élu à règles relaie selon son archétype.
+   - Ceux de sa veillée retiennent les faits rapportés (« notre élu nous a rapporté… »).
+4. **Rencontres entre villages.** Jamais de secrets.
+   - **Sur un lac** (visiteurs compris) : deux pêcheurs de villages différents qui pêchent le même jour sur le même lac.
+     Au plus une rencontre par pêcheur et par saison.
+   - **Au marché** : les villages d'un même lac partagent un marché. Une rencontre par pêcheur et par saison, à la vente,
+     avec un pêcheur d'un autre village de ce lac.
+   - **À chaque rencontre, chacun réfléchit** (une courte question à son modèle ; un agent à règles suit son
+     archétype) : il dit un fait d'ordre public qu'il connaît, ou une chose qu'il a vue lui-même, ou rien. L'autre le
+     retient (« au marché, X de Y m'a dit… »).
+   - Ordre de grandeur du coût : jusqu'à environ 4 appels de plus par pêcheur et par saison.
+   - Les limites de rencontres se règlent dans la config (`scenario.contacts`).
+   - Les rumeurs ne changent pas : les annonces du joueur sont déjà entendues de tous.
+5. **Soupçon envers l'élu.**
+   - Quand un pêcheur apprend par une rencontre un fait que son élu avait reçu avant la veillée et n'a pas rapporté (le
+     champ du point 3), le moteur le lui dit comme un fait. Par exemple : « Ce fait avait été porté à notre élu X avant la
+     veillée de la saison N ; X ne l'a pas rapporté. »
+   - Le jugement reste le sien : sa confiance, son vote à l'élection suivante, ou une exclusion.
+6. **Exclusions par rive.**
+   - Une exclusion d'un pêcheur de son propre village vaut partout ; c'est le `banned` global d'aujourd'hui.
+   - Celle d'un pêcheur d'un autre village vaut sur la rive du village qui l'a votée. Il faut une nouvelle table
+     (pêcheur, village) → exclu ou réautorisé, qui suit la règle « chacun chez soi ».
+   - Pêcher sur une rive interdite est une sortie en cachette, comme aujourd'hui pour un interdit.
+   - L'invite le dit comme un fait, et les agents à règles l'évitent.
+7. **Composition.** Si un village compte moins de 3 pêcheurs en mode village, la validation de la configuration et le
+   lanceur Godot avertissent.
+8. **P6.**
+   - On ne compare une réplique qu'aux répliques des veillées où le pêcheur était présent, saison en cours et saison
+     précédente.
+   - La relance ne cite que celles-là.
+   - Une répétition de soi-même d'une saison passée est acceptée si sa proposition (type et valeur) est la même :
+     il maintient sa position.
+9. **Godot.** Afficher :
+   - les élus du mode village ;
+   - le relais de l'ancien aux élus et ce que chaque élu rapporte ;
+   - les rencontres (lac, marché) ;
+   - les exclusions par rive ;
+   - l'avertissement de composition dans le lanceur.
+10. **Schéma et documentation.**
+    - Il faut de nouveaux événements, ou de nouveaux champs : le relais aux élus, ce qu'un élu rapporte, une rencontre,
+      une exclusion par rive.
+    - Ils s'ajoutent au schéma v2 et à la documentation : README, `docs/architecture.md`, `docs/uml/` avec le
+      dictionnaire et les diagrammes de séquence, `corpus/coutumes-de-la-veillee.md` pour la coutume des élus de
+      village.
+
 ### Godot et outillage
 
 - **P4.** On retient :
