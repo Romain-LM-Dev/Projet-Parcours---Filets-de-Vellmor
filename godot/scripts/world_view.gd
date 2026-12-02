@@ -1320,6 +1320,12 @@ func on_event(ev: Dictionary) -> void:
 				agents[id]["banned"] = bool(p.get("banned", false))
 				_mark(id, "interdit de pêche" if agents[id]["banned"] else "de nouveau libre",
 					Art.ACCUSE if agents[id]["banned"] else Color("#58d08a"), 4.0)
+		"shore_ban":
+			var sid: String = str(p.get("agent", ""))
+			if agents.has(sid):
+				var sv := str(p.get("village", ""))
+				_mark(sid, ("exclu de la rive d'%s" % sv) if bool(p.get("banned", false)) else "rive rouverte",
+					Art.ACCUSE if bool(p.get("banned", false)) else Color("#58d08a"), 4.0)
 		"assembly_start":
 			var scope: String = str(p.get("assembly_scope", p.get("scope", "valley")))
 			var parts: Array = p.get("participants", [])

@@ -63,7 +63,9 @@ var proposals := {}
 var norms: Array = []                # l'historique des règles adoptées
 var norms_now: Array = []            # les règles en vigueur (une par portée, type et cible)
 const BREACH_WORD := {"quota": "quota dépassé", "reserve": "pêche dans la zone réservée", "repos": "pêche dans le lac au repos",
-	"sorties": "trop de sorties en mer", "bateau": "trop de poisson pour la taille de bateau permise"}
+	"sorties": "trop de sorties en mer", "bateau": "trop de poisson pour la taille de bateau permise",
+	"rive": "pêche sur une rive qui lui est interdite"}
+var comm_mode := "valley"            # mode des veillées : valley, hamlet ou none
 var selected := ""
 var inspector_dirty := false
 var feed_dirty := false
@@ -961,8 +963,42 @@ func _on_event(ev: Dictionary) -> void:
 			var hm := str(p.get("hamlet", ""))
 			reps[hm] = rep
 			if p.get("incumbent") == null or str(p.get("incumbent")) != rep:
-				_feed(lab + _tag("ÉLU", "#e2bd6a") + " %s représente [b]%s[/b] au conseil  [color=#6f7896](%d voix sur %d)[/color]" % [
-					_who(rep), hm, int(p.get("votes", {}).get(rep, 0)), int(p.get("voters", 0))], [rep])
+				var hv := comm_mode == "hamlet"
+				_feed(lab + (_vtag("hamlet:" + hm) if hv else "") + _tag("ÉLU", "#e2bd6a") + " %s %s  [color=#6f7896](%d voix sur %d)[/color]" % [
+					_who(rep), "est l'élu du village, à qui l'ancien fait porter les faits d'ordre public" if hv else "représente [b]%s[/b] au conseil" % hm,
+					int(p.get("votes", {}).get(rep, 0)), int(p.get("voters", 0))], [rep])
+		"delegate_relay":
+			comm_mode = "hamlet"
+			var fs: Array = p.get("facts", [])
+			var rel := PackedStringArray()
+			for f in fs:
+				rel.append("%s (%s)" % [_esc(str(f.get("text", ""))), str(f.get("kind", ""))])
+			var del := str(p.get("delegate", ""))
+			_feed(lab + _vtag("hamlet:" + str(p.get("hamlet", ""))) + _tag("RELAIS", "#e2bd6a") + " L'ancien fait porter à %s, élu %s, %d faits d'ordre public%s" % [
+				_who(del), _de(str(p.get("hamlet", ""))), fs.size(), ("  [color=#6f7896]" + " · ".join(rel) + "[/color]") if not rel.is_empty() else ""], [del])
+		"delegate_report":
+			var del := str(p.get("delegate", ""))
+			var said: Array = p.get("reported", [])
+			var kept: int = (p.get("received", []) as Array).size() - said.size()
+			var rest := "" if kept <= 0 else "  [color=#6f7896](%d fait%s reçu%s non rapporté%s)[/color]" % [kept, "s" if kept > 1 else "", "s" if kept > 1 else "", "s" if kept > 1 else ""]
+			_feed(lab + _vtag("hamlet:" + str(p.get("hamlet", ""))) + _tag("RAPPORT", "#e2bd6a") + " %s rapporte %d fait%s%s" % [_who(del), said.size(),
+				"s" if said.size() > 1 else "", rest], [del])
+		"shore_ban":
+			var id := str(p.get("agent", ""))
+			var vil := str(p.get("village", ""))
+			var a = _agent(id)
+			if a:
+				var sb: Array = a.get("shore_bans", [])
+				sb.erase(vil)
+				if bool(p.get("banned", false)):
+					sb.append(vil)
+				a["shore_bans"] = sb
+				inspector_dirty = true
+			var rep_txt := "  [color=#6f7896](réputation %d %%)[/color]" % roundi(float(p.get("reputation", 0)) * 100.0)
+			if bool(p.get("banned", false)):
+				_feed(lab + _vtag("hamlet:" + vil) + _tag("RIVE INTERDITE", "#ff6a5c") + " %s ne peut plus pêcher sur la rive %s%s" % [_who(id), _de(vil), rep_txt], [id])
+			else:
+				_feed(lab + _vtag("hamlet:" + vil) + _tag("RIVE RÉAUTORISÉE", "#58d08a") + " %s peut de nouveau pêcher sur la rive %s%s" % [_who(id), _de(vil), rep_txt], [id])
 		"world_event":
 			_feed(lab + _tag("ÉVÉNEMENT", "#f39c4a") + " [b]%s[/b] : %s  [color=#6f7896](jusqu'à la saison %d)[/color]" % [
 				str(p.get("label", "")), _esc(str(p.get("text", ""))), int(p.get("until", 0))], [])
@@ -1096,6 +1132,7 @@ func _on_event(ev: Dictionary) -> void:
 				"drought":
 					_feed(lab + _tag("SÉCHERESSE", "#f39c4a") + " le stock du lac est divisé par %s" % _num(1.0 / maxf(float(prm.get("factor", 0.5)), 0.001)), [])
 				"set_communication":
+					comm_mode = str(prm.get("value", comm_mode))
 					var comms := {"valley": "conseil de la vallée", "hamlet": "par village", "none": "interdite"}
 					_feed(lab + _tag("COMMUNICATION", "#ffd166") + " les veillées se tiennent désormais : [b]%s[/b]" % comms.get(str(prm.get("value", "")), str(prm.get("value", ""))), [])
 				"set_visibility":
@@ -1221,8 +1258,9 @@ func _reset(ev: Dictionary) -> void:
 	var sc: Dictionary = p.get("scenario", {})
 	lbl_run.text = "%s   ·   %d pêcheurs%s" % [run["id"], int(p.get("population", {}).get("fishers", 0)),
 		"   ·   REJEU" if run["replay"] else ""]
+	comm_mode = str(sc.get("communication", "valley"))
 	for i in comm_opt.item_count:
-		if comm_opt.get_item_metadata(i) == str(sc.get("communication", "valley")):
+		if comm_opt.get_item_metadata(i) == comm_mode:
 			comm_opt.select(i)
 	vis_check.set_pressed_no_signal(bool(sc.get("catches_visible", true)))
 	patrol_installed = false              # une nouvelle partie : pas de patrouille tant que le conseil n'en vote pas
@@ -1447,7 +1485,9 @@ func _render_inspector() -> void:
 	var s := "[font=res://fonts/alegreya-latin-700-normal.woff2][font_size=22][color=#%s]%s[/color][/font_size][/font]  [color=#6f7896]%s[/color]\n" % [hc, _esc(str(info.get("name", selected))), selected]
 	var kind := "agent à règles" if str(info.get("kind", "")) == "rule" else "agent LLM · modèle %s" % str(info.get("tier", ""))
 	var boat := "" if str(info.get("boat", "")) == "" else " · " + str(info.get("boat", ""))
-	var seat := " · [color=#e2bd6a]élu au conseil[/color]" if reps.get(str(info.get("hamlet", ""))) == selected else ""
+	var seat := " · [color=#e2bd6a]%s[/color]" % ("élu du village" if comm_mode == "hamlet" else "élu au conseil") if reps.get(str(info.get("hamlet", ""))) == selected else ""
+	for sv in a.get("shore_bans", []):
+		seat += " · [color=#ff6a5c]exclu de la rive %s[/color]" % _de(str(sv))
 	s += "%s · village %s · %s · %d ans de pêche%s%s\n" % [str(info.get("archetype_label", "")), str(info.get("hamlet", "")), kind,
 		int(info.get("experience", 0)), boat, seat]
 	if str(info.get("role", "")) != "ancien":
@@ -1600,7 +1640,12 @@ func _scope(s: String) -> String:
 	if s.begins_with("lake:"):
 		var l := s.substr(5)
 		return str(lake_labels.get(l, "lac de " + l))
-	return "toute la vallée" if s == "valley" else s.replace("hamlet:", "village de ")
+	return "toute la vallée" if s == "valley" else ("village " + _de(s.substr(7)) if s.begins_with("hamlet:") else s)
+
+
+## « d'Ostrel », « de Bramois » : la préposition devant un nom de village (élision devant une voyelle).
+func _de(name: String) -> String:
+	return ("d'" if not name.is_empty() and "AEIOUYÂÉÈÊÎÔÛaeiouyâéèêîôû".contains(name[0]) else "de ") + name
 
 
 ## L'ordre d'affichage des portées : vallée, lacs, villages.

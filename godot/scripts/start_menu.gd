@@ -62,6 +62,7 @@ var btn_growth_default: Button
 var chk_stop_empty: CheckButton
 var lbl_cap_hint: Label
 var opt_comm: OptionButton
+var lbl_hamlet_warn: Label            # avertissement du mode village : moins de 3 pêcheurs dans un village
 var opt_council: OptionButton
 var chk_climate: CheckButton
 var chk_patrol: CheckButton
@@ -318,6 +319,9 @@ func _build_left(body: Control) -> void:
 	col.add_child(_section("La vallée"))
 	opt_comm = _option([])
 	_row(col, "Veillées", opt_comm)
+	lbl_hamlet_warn = _note(col, Color("#f2b23a"))
+	lbl_hamlet_warn.visible = false
+	opt_comm.item_selected.connect(func(_i: int) -> void: _hamlet_warning())
 	opt_council = _option([])
 	opt_council.tooltip_text = "Au conseil de la vallée, un élu par village (choisi à chaque saison par ses pêcheurs) parle et vote pour tous ; les autres villageois n'y vont pas. Sans effet pour des veillées par village."
 	_row(col, "Conseil", opt_council)
@@ -1072,6 +1076,23 @@ func _tier_text(f: Dictionary) -> String:
 	return "IA · modèle %s (choisi à la main)" % t
 
 
+## Mode village : un village de moins de 3 pêcheurs laisse une seule voix décider (non bloquant ; le moteur fait le même contrôle).
+func _hamlet_warning() -> void:
+	if lbl_hamlet_warn == null:
+		return
+	var few := false
+	if opt_comm.selected >= 0 and str(opt_comm.get_item_metadata(opt_comm.selected)) == "hamlet":
+		var counts := {}
+		for h in catalog.get("hamlets", []):
+			counts[str(h)] = 0
+		for f in fishers:
+			counts[str(f["hamlet"])] = int(counts.get(str(f["hamlet"]), 0)) + 1
+		for h in counts:
+			few = few or int(counts[h]) < 3
+	lbl_hamlet_warn.text = "Mode village : moins de 3 pêcheurs par village, une seule voix peut décider."
+	lbl_hamlet_warn.visible = few
+
+
 func _refresh_all(_full: bool = true) -> void:
 	if catalog.is_empty() or map == null:
 		return
@@ -1082,6 +1103,7 @@ func _refresh_all(_full: bool = true) -> void:
 		catalog.get("lakes", []))
 	var lim: Array = catalog.get("limits", {}).get("fishers", [1, 24])
 	lbl_count.text = "%d" % fishers.size()
+	_hamlet_warning()
 	_sync_generation()
 	_refresh_lake()
 	btn_add.disabled = fishers.size() >= int(lim[1])
