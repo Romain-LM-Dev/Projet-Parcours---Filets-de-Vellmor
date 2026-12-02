@@ -273,6 +273,7 @@ class World:
                              for name in self.lakes}
         self.collapsed: set[str] = set()                  # les lacs déjà signalés effondrés
         self.season_stock = {name: lake.stock for name, lake in self.lakes.items()}     # le poisson de chaque lac à l'ouverture de la saison
+        self.season_taken = dict.fromkeys(self.lakes, 0.0)          # ce que tous les bateaux (locaux ou visiteurs) y ont pris depuis (`land_outing`)
         self.zones = [*self.hamlets, *(self.large_zone(lake) for lake in self.lakes.values())]
         self.delegates = self.scn.get("council", "delegates") == "delegates"
         self.reps: dict[str, str] = {}           # village -> pêcheur élu pour le représenter au conseil
@@ -450,7 +451,16 @@ class World:
         """Ce que la route coûte pour la saison : `economy.travel_cost` écus par jour de mer, aller et retour, à chaque sortie."""
         return self.travel_price * 2.0 * days * max(1, int(self.econ.get("outings", 6)))
 
-    def lake_options(self, agent: Agent, est: float, horizon: float) -> list[dict]:
+    def outing_reach(self, agent: Agent, trip: Trip | None, lake: Lake, stock: float) -> float:
+        """Ce qu'il peut viser dans ce lac, d'après ce qu'il en croit (`stock`) : pour une sortie (`trip` ouvert), le moins de sa cale d'une sortie,
+        de ce qui lui reste de sa part DE CE LAC et de ce que son bateau peut encore porter sur la saison ; pour le plan (`trip` None),
+        sa part de la saison dans ce lac, bornée par son bateau. Le même chiffre est annoncé à l'IA et appliqué à sa réponse."""
+        if trip:          # sa part de la saison reste calculée sur ce qu'il croyait du lac à son plan (le poisson d'ouverture ne change pas)
+            stock = ((agent.plans.get(self.clock.season_of()) or {}).get("est") or {}).get(lake.name, stock)
+        left = self.trip_left(agent, trip, lake, min(stock, lake.capacity))
+        return round(min(left, self.cale_of(agent, rules.LONG_H)) if trip else left, 3)
+
+    def lake_options(self, agent: Agent, est: float, horizon: float, trip: Trip | None = None) -> list[dict]:
         """Les autres lacs, pour un pêcheur qui hésiterait : ce qu'il en croit (de loin, avec deux fois plus d'erreur que sur le sien),
         la route (jours, ce qu'elle laisse de prise, ce qu'elle coûte) et ce que le lac lui laisserait viser là-bas."""
         home, seed = self.lake_of(agent), self.cfg["run"]["seed"]
@@ -472,7 +482,8 @@ class World:
                         "fishers": self.lake_fishers[lake.name], "days": round(days, 2),
                         "lost": len(self.outing_days(agent)) - len(self.outing_days(agent, days)),
                         "factor": round(len(self.outing_days(agent, days)) / max(1, len(self.outing_days(agent))), 3), "cost": round(self.travel_cost(days), 1),
-                        "hold": round(self.hold_of(agent, min(far, lake.capacity), lake), 2)})
+                        "cost_outing": round(self.leg_cost(days), 1),
+                        "hold": self.outing_reach(agent, trip, lake, far)})
         return out
 
     def hold_of(self, agent: Agent, stock: float | None = None, lake: Lake | None = None) -> float:
@@ -1324,8 +1335,7 @@ class World:
         taken = round(sum(trip.taken.values()), 3) if trip else 0.0
         cale = self.cale_of(agent, rules.LONG_H) if agent.id in self.boat_cap else self.max_catch
         if trip:
-            season_hold = plan["hold"] if plan and "hold" in plan else hold          # (ce qu'il comptait pouvoir prendre en tout, à son plan)
-            hold = round(max(0.0, min(cale, season_hold - taken, self.boat_cap[agent.id] - taken)), 3)
+            hold = self.outing_reach(agent, trip, lake, est)
         # les règles de pêche qui le visent : sa rive ou le large réservés, son lac au repos (alors il reste à quai ou va ailleurs,
         # donc plus de prise minimale), un nombre de sorties, une taille de bateau
         rl = {"shore_closed": False, "large_closed": False, "lake_closed": False, "outings_cap": None, "boat_limit": None}
@@ -1438,7 +1448,7 @@ class World:
             obs.update(at)
             state.update(at)
         if self.multi and purpose == "catch" and agent.id in self.boat_cap and not banned:
-            options = self.lake_options(agent, est, horizon)
+            options = self.lake_options(agent, est, horizon, trip)
             if options:                    # d'autres lacs sont à portée : lesquels, à quelle route, et ce qu'on en croit
                 obs["lake_options"] = state["lake_options"] = options
                 obs["lake_labels"] = state["lake_labels"] = [lake.label] + [o["label"] for o in options]
@@ -1639,7 +1649,11 @@ class World:
         se paie."""
         lake, home, agent = self.lakes[out["lake"]], trip.home, trip.agent
         out["before"] = lake.stock
-        got = lake.take(out["wanted"], out["cell"])
+        # la réserve pêchable du lac cette saison (`economy.hold_fraction` de son poisson à l'ouverture) est commune : locaux et visiteurs
+        # y puisent ; quand elle s'épuise, la sortie ne rapporte que ce qui reste
+        reserve = max(0.0, self.hold_fraction * self.season_stock[lake.name] - self.season_taken[lake.name])
+        got = lake.take(min(out["wanted"], reserve), out["cell"])
+        self.season_taken[lake.name] += got
         out["tonnes"] = round(got, 3)
         trip.got.append(got)
         trip.taken[lake.name] = trip.taken.get(lake.name, 0.0) + got
@@ -3193,6 +3207,7 @@ class World:
                 for lake in self.lakes.values():
                     self.lake_update("event", lake.shock(self.climate.shock()), lake)
         self.season_stock = {name: lake.stock for name, lake in self.lakes.items()}
+        self.season_taken = dict.fromkeys(self.lakes, 0.0)
         for lake in self.lakes.values():
             lake.open_season()
         self.publish_status()

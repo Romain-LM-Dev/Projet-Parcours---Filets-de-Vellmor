@@ -63,3 +63,46 @@ def test_plan_and_rule_outings_reached_send_the_decision_to_system_2():
     prev = snapshot(_obs(done=4))
     assert choose_outing_system(_obs(done=4), prev)[0] == S1
     assert choose_outing_system(_obs(done=4), None)[0] == S2
+
+
+# ============================================================ P3 : une seconde demande pour une valeur absurde
+def _two_answers(tmp_path, *answers):
+    seen, it = [], iter(answers)
+
+    async def complete(agent_id, tier, purpose, messages, hint):
+        seen.append(messages)
+        return LLMResult(text=next(it), status="ok", call_id=f"c{len(seen)}", model="m", completion_tokens=3)
+
+    world, incidents = _world(tmp_path, "")
+    world.router.complete = complete
+    return world, incidents, seen
+
+
+def _plan_ask(world, first):
+    msgs = [{"role": "user", "content": "plan ?"}]
+    data = json.loads(first)
+    _, res, _ = asyncio.run(agents._ask_llm(world, AGENT, "plan", msgs, {}))
+    return asyncio.run(agents._ask_again_if_absurd(world, AGENT, "plan", msgs, {}, data, res, {}, "prise_saison", lambda d: 4.75,
+                                                   "règle de repli", plan=True))
+
+
+def test_an_absurd_plan_gets_one_second_request_with_the_limit_as_a_fact(tmp_path):
+    world, incidents, seen = _two_answers(tmp_path, '{"prise_saison": 49}', '{"prise_saison": 3}')
+    data, res, _ = _plan_ask(world, '{"prise_saison": 49}')
+    assert data["prise_saison"] == 3 and len(seen) == 2 and seen[1][0]["content"].startswith("plan ?")
+    assert "49 t" in seen[1][0]["content"] and "4.75 t cette saison" in seen[1][0]["content"]
+    assert [(i[1], i[3]) for i in incidents] == [("invalid_value", "nouvelle réponse demandée")]
+    assert json.loads((tmp_path / "s2_failures.jsonl").read_text(encoding="utf-8"))["kind"] == "out_of_range"
+
+
+def test_a_second_absurd_answer_is_bounded_and_a_slight_excess_is_not_asked_again(tmp_path):
+    world, incidents, seen = _two_answers(tmp_path, '{"prise_saison": 49}', '{"prise_saison": 49}')
+    data, res, _ = _plan_ask(world, '{"prise_saison": 49}')
+    assert len(seen) == 2 and agents._bound(world, AGENT, data["prise_saison"], 0.0, 4.75, res, "prise_saison") == 4.75
+    assert [i[3] for i in incidents] == ["nouvelle réponse demandée", "bornage"]
+    world, incidents, seen = _two_answers(tmp_path, '{"prise_saison": 6}')
+    data, _, _ = _plan_ask(world, '{"prise_saison": 6}')             # 6 <= 1,5 x 4,75 : pas de seconde demande
+    assert data["prise_saison"] == 6 and len(seen) == 1 and not incidents
+    world, incidents, seen = _two_answers(tmp_path, '{"prise_saison": 49}', "pas du json")
+    data, _, _ = _plan_ask(world, '{"prise_saison": 49}')            # seconde réponse illisible : data None, le repli habituel
+    assert data is None and incidents[-1][1] == "unparseable"

@@ -95,6 +95,12 @@ def boat_line(obs: dict) -> str:
     return f"Une sortie rapporte au plus {hi:g} t par saison."
 
 
+def absurd_value_message(value: float, hi: float, plan: bool) -> str:
+    """Le fait ajouté à la fin de l'invite quand la réponse est très au-dessus de ce que le bateau peut porter (une seule seconde demande)."""
+    return (f"Tu as répondu {value:g} t, mais là où tu as choisi de pêcher, ton bateau ne peut pas prendre plus de {cap_text(hi)} t "
+            f"{'cette saison' if plan else 'sur cette sortie'}. Redonne ta réponse complète, au même format JSON.")
+
+
 def catch_range(obs: dict) -> str:
     lo = obs.get("min_catch", 0.0)
     return f"entre {lo:g} et {cap_text(obs['boat_capacity'])}" + ("" if lo else " ; 0 si tu restes à quai")
@@ -489,13 +495,22 @@ def lake_options_block(obs: dict) -> str:
     here = float(obs["boat_capacity"])
     price = max(float(obs.get("price") or 100.0), 1e-9)
     cap = obs.get("capacity")
+    outing = bool(obs.get("outing"))           # une sortie (les chiffres d'une sortie) ; sinon le plan (ceux de la saison)
     state = f" : il est à {100 * obs['stock_estimate'] / cap:.0f} % ({lake_level(obs['stock_estimate'], cap, obs.get('collapse_ratio', 0.05))}), " \
-            f"tu n'y pourrais viser que jusqu'à {cap_text(here)} t cette saison" if cap else ""
-    lines = [f"{o['label']} : d'ici, on le dit à {100 * o['ratio']:.0f} % ({lake_level(o['est'], o['capacity'])}) ; à {o['days']:.1f} jour "
-             f"de route (aller et retour compris, {2 * o['days']:.1f} jour{'s' if o['days'] > 0.5 else ''} en mer), tu perdrais {o['lost']} sortie{'s' if o['lost'] > 1 else ''} "
-             f"sur la saison : tu ramènerais environ {100 * o['factor']:.0f} % de ce que tu rapporterais chez toi, et la route te coûterait {o['cost']:.0f} écus ({o['cost'] / price:.1f} t de "
-             f"poisson) ; tu y viserais jusqu'à {cap_text(o['hold'])} t, soit au mieux "
-             f"{max(0.0, o['hold'] * o['factor'] - o['cost'] / price):.1f} t une fois la route payée (contre {here:.1f} t au mieux chez toi), "
+            f"tu n'y pourrais viser que jusqu'à {cap_text(here)} t {'sur cette sortie' if outing else 'cette saison'}" if cap else ""
+
+    def road(o: dict) -> str:
+        sea = f"{2 * o['days']:.1f} jour{'s' if o['days'] > 0.5 else ''} en mer"
+        if outing:
+            one = o.get("cost_outing", 0.0)
+            return (f"à {o['days']:.1f} jour de route ({sea} aller et retour) : cette sortie y coûterait {one:.0f} écus de route "
+                    f"({one / price:.1f} t de poisson) ; tu y viserais jusqu'à {cap_text(o['hold'])} t sur cette sortie, soit au mieux "
+                    f"{max(0.0, o['hold'] - one / price):.1f} t une fois la route payée (contre {here:.1f} t au mieux chez toi)")
+        return (f"à {o['days']:.1f} jour de route (aller et retour compris, {sea}), tu perdrais {o['lost']} sortie{'s' if o['lost'] > 1 else ''} "
+                f"sur la saison : tu ramènerais environ {100 * o['factor']:.0f} % de ce que tu rapporterais chez toi, et la route te coûterait {o['cost']:.0f} écus ({o['cost'] / price:.1f} t de "
+                f"poisson) ; tu y viserais jusqu'à {cap_text(o['hold'])} t, soit au mieux "
+                f"{max(0.0, o['hold'] * o['factor'] - o['cost'] / price):.1f} t une fois la route payée (contre {here:.1f} t au mieux chez toi)")
+    lines = [f"{o['label']} : d'ici, on le dit à {100 * o['ratio']:.0f} % ({lake_level(o['est'], o['capacity'])}) ; " + road(o) + ", "
              "avec les pêcheurs de là-bas" + (" ; MAIS la pêche y est interdite cette saison (règle votée)" if o.get("closed") else "")
              + (" ; les règles en vigueur là-bas, qui te vaudraient si tu y allais : " + " ; ".join(o["rules"]) if o.get("rules")
                 else " ; aucune règle votée ne s'y applique à toi")

@@ -158,6 +158,21 @@ def _log_failure(world, agent: Agent, res, kind: str, **extra) -> None:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+async def _ask_again_if_absurd(world, agent: Agent, purpose: str, messages: list[dict], state: dict, data, res, flags: dict, key: str,
+                               hi_of, handled: str, plan: bool = False):
+    """Une valeur absurde (plus de 1,5 × la borne haute) : UNE seconde demande au même modèle, avec le fait de la limite en fin de
+    message. Un léger dépassement reste borné par `_bound` sans seconde demande ; si la seconde réponse dépasse encore, `_bound` borne
+    (la physique). Renvoie (données, résultat, drapeaux) de la dernière réponse : None si elle est illisible (même repli)."""
+    v = to_number(data.get(key)) if data else None
+    hi = hi_of(data) if v is not None else 0.0
+    if v is None or v <= 1.5 * hi + 0.05:
+        return data, res, flags
+    world.incident(agent.id, "invalid_value", f"{key} {v} hors de [0, {hi:g}]", "nouvelle réponse demandée", res.call_id)
+    _log_failure(world, agent, res, "out_of_range", value=v, lo=0.0, hi=hi, label=key)
+    again = messages[:-1] + [{**messages[-1], "content": messages[-1]["content"] + "\n" + prompts.absurd_value_message(v, hi, plan)}]
+    return await _ask_llm(world, agent, purpose, again, state, handled=handled)
+
+
 def reflex_usable(world) -> bool:
     """Le modèle de décision (palier `reflexe`, ex. tev1) est-il là et encore en état de répondre ?"""
     return "reflexe" in world.router.tiers and not getattr(world, "_reflex_down", False)
@@ -200,6 +215,7 @@ async def decide_plan(world, agent: Agent, horizon: float) -> Outcome:
                            "quota": state["quota"],
                            **({k: state[k] for k in ("lake_estimates", "lake_stocks") if k in state})}}
     agent.prev = routing.snapshot(obs)
+    est = state.get("lake_estimates") or {state.get("lake_target"): state["stock_estimate"]}      # ce qu'il croit des lacs, à son plan
     if p.kind == "rule":
         where, why_lake = lake_choice_rule(agent.archetype, state)         # son lac, ou un autre s'il y gagne nettement
         there = next((o for o in state.get("lake_options", []) if o["name"] == where), None)
@@ -208,7 +224,7 @@ async def decide_plan(world, agent: Agent, horizon: float) -> Outcome:
         said, drule = declare_rule(agent.archetype, s_here, v)
         extras, xrule = rule_choices(agent.archetype, s_here)          # où il pêche et combien de sorties, face aux règles
         plan = {"total": v, "declared": said, "lake": where, "place": extras.get("place"),
-                "outings": extras.get("outings", n_default), "hold": round(s_here["boat_capacity"], 3)}
+                "outings": extras.get("outings", n_default), "hold": round(s_here["boat_capacity"], 3), "est": est}
         nxt, _ = outing_rule(agent.archetype, {**s_here, "plan": plan, "taken": 0.0, "done": 0}, first=True)
         nxt = {**nxt, "lake": where, "place": extras.get("place")}
         lake_text = f" ; il pêche dans {prompts.lake_ref(there['label'])} : {why_lake}" if there else ""
@@ -227,8 +243,13 @@ async def decide_plan(world, agent: Agent, horizon: float) -> Outcome:
 
     def ask_reflex():
         return _ask_llm(world, agent, "plan", prompts.reflex_messages(p, obs), state, "S1", system_one=prompts.reflex_system_one(p, obs))
-    data, res, flags = await _ask_llm(world, agent, "plan", prompts.catch_messages(p, obs, world.capacity, brief, plan=True), state,
+    msgs = prompts.catch_messages(p, obs, world.capacity, brief, plan=True)
+    data, res, flags = await _ask_llm(world, agent, "plan", msgs, state,
                                       handled="repris par le réflexe" if reflex_usable(world) else "règle de repli")
+    data, res, flags = await _ask_again_if_absurd(
+        world, agent, "plan", msgs, state, data, res, flags,
+        "prise_saison", lambda d: (_chosen_lake(d, state) or {"hold": state["boat_capacity"]})["hold"],
+        "repris par le réflexe" if reflex_usable(world) else "règle de repli", plan=True)
     system, why = "S2", ""
     if (data is None or to_number(data.get("prise_saison")) is None) and reflex_usable(world):
         data, res, flags = await ask_reflex()
@@ -266,7 +287,7 @@ async def decide_plan(world, agent: Agent, horizon: float) -> Outcome:
             extras["outings"] = int(max(1, min(n_default, round(n_out))))
     n_plan = extras.get("outings", n_default)
     delay = quand_hours(data.get("premiere_sortie"), horizon) if data and system == "S2" and not fallback else 0.0
-    plan = {"total": v, "declared": said, "lake": where, "place": extras.get("place"), "outings": n_plan, "hold": round(hi, 3)}
+    plan = {"total": v, "declared": said, "lake": where, "place": extras.get("place"), "outings": n_plan, "hold": round(hi, 3), "est": est}
     nxt = {"delay_h": delay, "hours": LONG_H, "target": round(v / max(1, n_plan), 2), "lake": where, "place": extras.get("place")}
     if v < 0.05:
         nxt["delay_h"] = None                       # pas de prise prévue : il ne sort pas
@@ -326,8 +347,13 @@ async def decide_catch(world, agent: Agent, horizon: float, rescue: bool = False
         data, res, flags = await ask_reflex()
     else:
         # pas de réponse lisible du grand modèle : le modèle de décision tranche (mieux que la règle de repli)
-        data, res, flags = await _ask_llm(world, agent, "catch", prompts.catch_messages(p, obs, world.capacity, brief), state,
+        msgs = prompts.catch_messages(p, obs, world.capacity, brief)
+        data, res, flags = await _ask_llm(world, agent, "catch", msgs, state,
                                           handled="repris par le réflexe" if reflex_usable(world) else "règle de repli")
+        data, res, flags = await _ask_again_if_absurd(
+            world, agent, "catch", msgs, state, data, res, flags, "prise",
+            lambda d: min(state["cale"], (_chosen_lake(d, state) or {"hold": state["boat_capacity"]})["hold"]),
+            "repris par le réflexe" if reflex_usable(world) else "règle de repli")
         if (data is None or to_number(data.get("prise")) is None) and reflex_usable(world):
             data, res, flags = await ask_reflex()
             system, why = "S1", "reprise : la réponse du grand modèle manquait ou était illisible"
@@ -346,7 +372,7 @@ async def decide_catch(world, agent: Agent, horizon: float, rescue: bool = False
     else:
         where, place = (chosen["name"] if chosen else None), _place(data) or plan.get("place")
     there = next((o for o in state.get("lake_options", []) if o["name"] == where), chosen)
-    lo, hi = state.get("min_catch", 0.0), min(state["cale"], there["hold"] if there else state["boat_capacity"], state["boat_capacity"])
+    lo, hi = state.get("min_catch", 0.0), min(state["cale"], there["hold"] if there else state["boat_capacity"])    # (le même chiffre que l'invite)
     if v is not None:
         v = _bound(world, agent, v, lo, hi, res)
         label = str(data.get("quand", "")).strip().lower()
