@@ -239,11 +239,12 @@ Validée le 2 décembre 2026. En mode `valley` (conseil des élus), rien ne chan
 - Le schéma de réponse à plusieurs lacs ajoute le champ `lac` ([prompts.py:415-416](../filets/prompts.py#L415-L416)).
 - L'invite demande aussi de peser les routes et leurs coûts dans la justification
   ([prompts.py:549-550](../filets/prompts.py#L549-L550)). 125 jetons ne suffisent plus.
-- **Point à éclaircir avant de corriger.** Les 200 premiers caractères gardés dans l'incident vont jusqu'au champ `lac`,
-  soit environ 60 jetons : la suite (`lieu`, `quand`, `duree`, `prise`, `declaration`) devrait tenir dans les 65 qui
-  restent. Quelque chose d'autre consomme donc des jetons après `lac`. Ce peut être un nombre à rallonge, des blancs
-  répétés, ou une justification qui déborde la limite de 160 caractères si Ollama ne l'applique pas. On ne peut pas le
-  savoir tant que le texte complet n'est pas gardé (voir P7).
+- **Cause établie grâce à P7** (partie `verif-corrections-3lacs`, 22 réponses coupées, toutes à 125 jetons).
+  - La justification n'y est pour rien : Ollama la limite bien à 160 caractères (131 à 164 observés).
+  - Les réponses font 280 à 330 caractères, mise en forme JSON comprise (retours à la ligne, indentation). Elles sont
+    coupées **dans le dernier champ** (`declaration`) ou juste avant l'accolade finale : il ne manque que 5 à 20 jetons.
+  - C'est le champ `lac`, présent seulement avec plusieurs lacs, qui fait déborder. La longueur ne dépend pas du nombre
+    de lacs : une marge fixe suffit quand il y en a plusieurs.
 
 **Pistes.**
 1. Garder d'abord le texte complet des réponses ratées (P7), puis rejouer quelques sorties à 3 lacs.
@@ -259,7 +260,7 @@ lac qui restent des décisions de Qwen (`system: S2`).
 
 ## P2 — Une sortie dans un autre lac est bornée par ce qui reste dans son propre lac
 
-- [ ] Corrigé et vérifié
+- [x] Corrigé et vérifié — commit `b93066f` ; partie réelle `verif-corrections-3lacs` (3 lacs, 12 pêcheurs, 3 saisons, Qwen + tev1) : plus aucune borne `[0, 0]`, 4 bornages en 3 saisons (41 en 10 saisons avant).
 
 **Gravité : haute.** C'est un défaut de calcul, et la majorité des bornages en multi-lacs.
 
@@ -294,7 +295,7 @@ P11, la part d'un lac tient compte des visiteurs.
 
 ## P3 — Une valeur absurde est ramenée au maximum, ce qui pousse à la surpêche
 
-- [ ] Corrigé et vérifié
+- [x] Corrigé et vérifié — commit `b93066f` ; partie réelle `verif-corrections-3lacs` (3 lacs, 12 pêcheurs, 3 saisons, Qwen + tev1) : 5 secondes demandes ; 3 pêcheurs ramènent d'eux-mêmes leur prise à 0, un autre change de lac, un dernier maintient et la borne physique s'applique.
 
 **Gravité : moyenne.**
 
@@ -435,7 +436,7 @@ diminuent nettement.
 
 ## P7 — Le texte des réponses ratées n'est gardé nulle part
 
-- [ ] Corrigé et vérifié
+- [x] Corrigé et vérifié — commit `7ee261c` ; partie réelle `verif-corrections-3lacs` (3 lacs, 12 pêcheurs, 3 saisons, Qwen + tev1) : `s2_failures.jsonl` garde les 31 réponses ratées en entier (c'est lui qui a donné la cause de P1).
 
 **Gravité : moyenne.** C'est un préalable à P1.
 
@@ -502,7 +503,7 @@ explication.
 
 ## P11 — Les visiteurs pêchent en plus de la moitié du stock d'un lac
 
-- [ ] Corrigé et vérifié
+- [x] Corrigé et vérifié — commit `b93066f` ; partie réelle `verif-corrections-3lacs` (3 lacs, 12 pêcheurs, 3 saisons, Qwen + tev1) : aucun lac ne dépasse la moitié de son stock d'ouverture (au plus 50 %, contre 60 % avant).
 
 **Gravité : haute** : c'est une incohérence de la physique.
 
@@ -608,7 +609,7 @@ réglages, pas à prédire une partie.*
 
 ## P13 — Le réflexe fait enfreindre les règles et le plan sans que l'agent y ait réfléchi
 
-- [ ] Corrigé et vérifié
+- [x] Corrigé et vérifié — commit `7ee261c` ; partie réelle `verif-corrections-3lacs` (3 lacs, 12 pêcheurs, 3 saisons, Qwen + tev1) : 14 réflexions « sorties prévues au plan faites » (4 pêcheurs s'arrêtent, 10 ressortent par choix), aucune infraction.
 
 **Gravité : haute** : ce sont les « reprises par réflexe » qui ont des conséquences sociales.
 
