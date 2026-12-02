@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import glob
+import math
 import os
 import re
 import subprocess
@@ -39,7 +40,12 @@ img { display: block; max-width: 100%; max-height: 245mm; margin: 4mm auto; brea
 .cover .title { font-size: 54pt; border: none; margin: 4mm 0 0; break-before: auto; }
 .cover .sub { font-family: Georgia, serif; font-style: italic; font-size: 16pt; color: #2c6e8a; }
 .cover .what { font-size: 12pt; max-width: 140mm; margin-top: 14mm; }
-.cover .date { color: #5a6672; margin-top: 4mm; }"""
+.cover .date { color: #5a6672; margin-top: 4mm; }
+@page wide { size: A4 landscape; margin: 14mm 12mm; }
+.wide { page: wide; }
+.fig { margin: 4mm 0; }
+.fig img { max-width: none; max-height: none; margin: 0 auto; }
+.slice { overflow: hidden; margin: 0 auto 3mm; break-inside: avoid; }"""
 
 
 def run(cmd: str) -> None:
@@ -65,12 +71,71 @@ def index() -> str:
     return re.sub(r"\[([^\]]+)\]\((?!http)[^)]*\)", r"\1", part)
 
 
+CLASS_TEXT = '%%{init: {"htmlLabels": false}}%%\n'   # classes en texte SVG : une signature longue passe à la ligne sans chevaucher
+PX_MM = 25.4 / 96                                      # un pixel CSS en millimètres
+PORTRAIT, LANDSCAPE = (178.0, 240.0), (273.0, 160.0)   # place d'un schéma sur une page A4 (largeur, hauteur), en mm, un peu
+                                                       # moins que la page pour garder le titre et le texte avec le schéma
+OVERLAP = 5.0                                          # mm repris d'une tranche à la suivante
+FIG = re.compile(r"!\[[^\]]*\]\(\./([^)]+\.svg)\)")
+
+
+def figures(md: str, work: Path) -> str:
+    """Chaque schéma à une taille lisible, jamais agrandi au-delà de sa taille naturelle. Une section (d'un titre au suivant)
+    qui contient un schéma large (séquences) passe en entier sur des pages en paysage, texte compris, pour ne pas laisser
+    de pages presque vides ; un schéma bien plus haut qu'une page est découpé en tranches égales au lieu d'être réduit."""
+    def size(src: str) -> tuple[float, float] | None:
+        vb = re.search(r'viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"',
+                       (work / src).read_text(encoding="utf-8", errors="replace")[:3000])
+        return (float(vb.group(1)), float(vb.group(2))) if vb else None
+
+    def is_wide(src: str) -> bool:
+        s = size(src)
+        return s is not None and s[0] / s[1] > 1.25 and s[0] * PX_MM > PORTRAIT[0] * 1.6   # réduit de plus de 40 %
+
+    def figure(m: re.Match, wide: bool) -> str:
+        src, s = m.group(1), size(m.group(1))
+        if s is None:
+            return m.group(0)
+        cw, ch = LANDSCAPE if wide else PORTRAIT
+        dw = min(cw, s[0] * PX_MM)
+        dh = dw * s[1] / s[0]
+        n = max(1, round(dh / ch + 0.2))           # un peu trop haut : réduit ; bien plus haut : tranches égales
+        room = ch if n == 1 else ch - OVERLAP
+        if dh / n > room:
+            dw, dh = dw * room * n / dh, room * n
+        if n == 1:
+            return f'\n\n<div class="fig"><img src="{src}" style="width:{dw:.1f}mm"></div>\n\n'
+        step = dh / n                              # chaque tranche reprend le bas de la précédente : aucune ligne coupée
+        return "\n\n<div class=\"fig\">" + "".join(
+            f'<div class="slice" style="width:{dw:.1f}mm;height:{step + (OVERLAP if k else 0):.1f}mm">'
+            f'<img src="{src}" style="width:{dw:.1f}mm;margin-top:-{max(0.0, k * step - OVERLAP):.1f}mm"></div>'
+            for k in range(n)) + "</div>\n\n"
+
+    sections, fence = [[]], False
+    for line in md.splitlines():
+        if line.lstrip().startswith("```"):
+            fence = not fence
+        if not fence and re.match(r"#{1,6} ", line):
+            sections.append([])
+        sections[-1].append(line)
+    out = []
+    for lines in sections:
+        text = "\n".join(lines)
+        wide = any(is_wide(src) for src in FIG.findall(text))
+        text = FIG.sub(lambda m: figure(m, wide), text)
+        out.append(f'<div class="wide">\n\n{text}\n\n</div>' if wide else text)
+    return "\n\n".join(out) + "\n"   # ligne vide : le bloc HTML d'une section se ferme avant le titre suivant
+
+
 def render(md_text: str, out: Path, title: str, what: str) -> None:
     """Markdown (avec ses schémas Mermaid) → PDF : mermaid-cli dessine les schémas, marked met en page, Chrome imprime."""
     work = Path(tempfile.mkdtemp(prefix="filets-pdf-"))
+    md_text = re.sub(r"(```mermaid[ \t]*\n)([ \t]*classDiagram)", lambda m: m.group(1) + CLASS_TEXT + m.group(2), md_text)
     (work / "all.md").write_text(md_text, encoding="utf-8")
     run(f'npx -y @mermaid-js/mermaid-cli@11.4.2 -i "{work / "all.md"}" -o "{work / "rendered.md"}" -e svg -b white')
-    run(f'npx -y marked@14.1.0 --gfm -i "{work / "rendered.md"}" -o "{work / "body.html"}"')
+    rendered = work / "rendered.md"
+    rendered.write_text(figures(rendered.read_text(encoding="utf-8"), work), encoding="utf-8")
+    run(f'npx -y marked@14.1.0 --gfm -i "{rendered}" -o "{work / "body.html"}"')
     today = dt.date.today().strftime("%d/%m/%Y")
     cover = ('<section class="cover"><p class="kicker">Projet Parcours 2 · EIGSI</p><h1 class="title">FILETS</h1>'
              f'<p class="what">{what}</p><p class="date">{today}</p></section>')
