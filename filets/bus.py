@@ -38,6 +38,8 @@ def _notify(subscribers: list, event: dict, topic: str) -> None:
 
 
 class Bus:
+    consume_commands = True      # faux : le moteur ignore les commandes (un batch), l'interface ne pilote pas la partie
+
     def publish(self, topic: str, event: dict, key: str | None = None) -> None: ...
     def subscribe(self, topic: str, callback: Callable[[dict], None]) -> None: ...
     def send_command(self, cmd: dict) -> None: ...
@@ -119,6 +121,7 @@ class KafkaBus(Bus):
         # levé quand le consommateur de commandes a reçu sa partition : avant, une commande envoyée
         # serait perdue (lecture « latest »). Le moteur n'annonce son salon qu'à ce moment-là.
         self.commands_ready = threading.Event()
+        self.consume_commands = consume_commands
         if consume_commands:
             self.consumer = Consumer({"bootstrap.servers": bootstrap, "group.id": group,
                                       "auto.offset.reset": "latest", "enable.auto.commit": True})

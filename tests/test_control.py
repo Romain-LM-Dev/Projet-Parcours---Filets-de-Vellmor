@@ -252,6 +252,14 @@ def test_status_tells_who_is_thinking(tmp_path, monkeypatch):
     assert all(validate_status(s) == [] for s in seen["status"])
 
 
+def test_a_batch_engine_tells_the_interface_it_takes_no_commands(tmp_path):
+    world, bus, _ = make_world(tmp_path, "batch", seasons=1)
+    assert world.status_payload()["controls"] is True
+    bus.consume_commands = False                # ce que fait `batch` : le moteur n'écoute pas le topic des commandes
+    status = world.status_payload()
+    assert status["controls"] is False and validate_status(status) == []
+
+
 # ---------------------------------------------------------------- arrêt
 def test_stop_ends_the_game_promptly_even_while_models_think(tmp_path):
     world, bus, _ = make_world(tmp_path, "stop", seasons=5, latency_scale=3.0, **SLOW)

@@ -672,11 +672,12 @@ func _refresh_end_text() -> void:
 
 func _update_transport() -> void:
 	var st := engine_state
-	var has := ws_ok and not engine.is_empty() and bool(engine.get("controls", false))
+	var has := ws_ok and not engine.is_empty()
+	var ctl := bool(engine.get("controls", false))
 	transport.visible = has and st != "idle"
 	if not has:
 		return
-	var live := st == "running" or st == "paused"
+	var live := (st == "running" or st == "paused") and ctl
 	btn_pause.disabled = not live
 	btn_pause.text = "Reprendre" if st == "paused" else "Pause"
 	var fast := bool(engine.get("fast", false))
@@ -688,6 +689,9 @@ func _update_transport() -> void:
 		b.set_pressed_no_signal(on)
 	var thinking: Array = engine.get("thinking", []) if engine.get("thinking") is Array else []
 	lbl_thinking.text = "" if thinking.is_empty() or not live else "%d en réflexion" % thinking.size()
+	if not ctl and (st == "running" or st == "paused"):
+		# partie d'un batch (ou rejouée) : le moteur ignore les commandes, les boutons restent grisés
+		lbl_thinking.text = "Pilotage désactivé : cette partie ne reçoit pas de commandes (batch ou rejeu)"
 	if live:
 		lbl_progress.text = "Saison %d / %d  ·  %s" % [int(engine.get("season", 0)), int(engine.get("seasons", 0)), str(engine.get("sim_label", ""))]
 		if engine.get("detail") != null:

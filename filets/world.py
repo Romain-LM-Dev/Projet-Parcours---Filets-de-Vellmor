@@ -1900,7 +1900,7 @@ class World:
             "engine_id": self.engine_id, "wall_clock": dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds"),
             "run_id": self.run_id, "speed": self.clock.speed,
             "fast": self.clock.fast, "paused": ctl.paused, "season": self.season, "seasons": int(self.cfg["run"]["seasons"]),
-            "sim_label": self.clock.label(), "end_reason": None, "error": None, "controls": True, "lobby": self.lobby,
+            "sim_label": self.clock.label(), "end_reason": None, "error": None, "controls": self.bus.consume_commands, "lobby": self.lobby,
             "ai": self.ai_providers, "advised_speed": self.advised_speed,
             "thinking": sorted(self.thinking),
             **extra,
