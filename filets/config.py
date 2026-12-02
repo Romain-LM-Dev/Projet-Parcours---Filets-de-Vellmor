@@ -61,6 +61,16 @@ def apply_random_valley(cfg: dict) -> None:
     cfg.setdefault("climate", {})["event_rate"] = v["event_rate"]
 
 
+def thin_villages(hamlets: list) -> list[str]:
+    """Mode village : les villages de moins de 3 pêcheurs (`hamlets` : le village de chaque pêcheur), en phrases ; vide si tous ont au moins 3
+    pêcheurs. C'est un avertissement : la partie se joue quand même."""
+    count: dict = {}
+    for h in hamlets:
+        count[h] = count.get(h, 0) + 1
+    return [f"le village {h} n'a que {n} pêcheur{'s' if n > 1 else ''} : il en faut au moins 3 par village pour une veillée de village"
+            for h, n in count.items() if n < 3]
+
+
 def normalize(cfg: dict) -> dict:
     lake = cfg["lake"]
     pop = cfg["population"]
@@ -110,6 +120,10 @@ def normalize(cfg: dict) -> dict:
     t["idle_speedup"] = math.inf if str(sp).lower() in ("inf", ".inf", "infinity") else float(sp)
     if cfg["scenario"]["communication"] not in ("valley", "hamlet", "none"):
         raise ValueError("scenario.communication doit valoir valley, hamlet ou none")
+    if cfg["scenario"]["communication"] == "hamlet":
+        villages = max(1, int(pop.get("villages", 4)))
+        for w in thin_villages([f.get("hamlet") for f in pop["custom"]] if pop.get("custom") else [i % villages for i in range(n)]):
+            log.warning("mode village : %s", w)
     if cfg["scenario"].get("council", "delegates") not in ("delegates", "all"):
         raise ValueError("scenario.council doit valoir delegates ou all")
     return cfg

@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "properties": {
+    "agent": {
+      "type": "string"
+    },
+    "village": {
+      "type": "string"
+    },
+    "banned": {
+      "type": "boolean"
+    },
+    "reputation": {
+      "type": "number"
+    },
+    "proposal_id": {
+      "type": "string"
+    },
+    "for": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "voters": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "agent",
+    "village",
+    "banned",
+    "reputation"
+  ],
+  "additionalProperties": false
+}

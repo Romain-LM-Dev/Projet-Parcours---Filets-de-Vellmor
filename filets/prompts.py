@@ -148,6 +148,15 @@ WORLD_LAKES = (
 )
 
 
+# La coutume du mode village (`communication: hamlet`), dite à tous : chaque village a sa veillée, son élu, et ce que l'ancien lui fait porter.
+HAMLET_CUSTOM = (
+    "Coutume de la vallée : chaque village tient sa propre veillée, et ce qui s'y décide ne vaut que pour ceux qui y étaient et pour la "
+    "personne visée. Chaque saison, chaque village choisit un élu, à qui l'ancien fait porter les faits d'ordre public : mensonges et "
+    "infractions établis, comptes du lac, règles et exclusions décidées dans les autres veillées. L'élu dit à sa veillée ce qu'il en "
+    "rapporte, ou se tait. Un village qui interdit de pêche un pêcheur d'un autre village ne lui ferme que sa propre rive."
+)
+
+
 def lake_ref(label: str) -> str:
     """« le lac d'Orsane » (le nom propre garde sa majuscule)."""
     return "le " + label[0].lower() + label[1:]
@@ -300,6 +309,9 @@ def fishing_rules_reminder(obs: dict) -> str:
     """Les autres règles votées (zone réservée, lac au repos, nombre de sorties, taille de bateau), et ce qu'elles changent pour ce
     pêcheur cette saison. Le pêcheur reste libre de les enfreindre ; il sait seulement ce que cela veut dire."""
     lines = []
+    if obs.get("banned_shores"):
+        lines.append("Une veillée t'a interdit sa rive (" + ", ".join(obs["banned_shores"]) + ") : y pêcher (\"lieu\": \"rive voisine\" peut "
+                     "t'y mener : le village est tiré parmi ceux de ton lac), c'est une sortie en cachette, que l'ancien peut établir.")
     if obs.get("lake_closed"):
         lines.append("Ton lac est fermé à la pêche cette saison (repos du lac) : y pêcher, c'est enfreindre la règle. Reste à quai "
                      "(prise 0)" + (", ou pêche dans un autre lac." if obs.get("lake_options") else "."))
@@ -412,7 +424,7 @@ RULE_KINDS = ["quota", "reserve", "repos", "sorties", "bateau"]
 
 
 def answer_schema(purpose: str, brief: bool = False, fisher: bool = True, ids: list[str] | None = None,
-                  lakes: list[str] | None = None, extras: list[str] | None = None) -> dict:
+                  lakes: list[str] | None = None, extras: list[str] | None = None, relay: bool = False) -> dict:
     """Forme exacte de la réponse, pour les fournisseurs qui savent la faire respecter (Ollama : voir `llm.OpenAICompatClient`).
     Tous les champs sont présents, dans cet ordre : pour une prise, la justification (ce que l'agent constate du lac) vient AVANT
     le nombre, qui s'écrit donc à la suite de ce raisonnement et non avant lui. Les textes sont bornés."""
@@ -446,6 +458,8 @@ def answer_schema(purpose: str, brief: bool = False, fisher: bool = True, ids: l
             props["exclure"] = {"type": ["string", "null"], "maxLength": 8}
             props["reautoriser"] = {"type": ["string", "null"], "maxLength": 8}
             props["patrouille"] = {"type": ["string", "null"], "maxLength": 10}
+        if relay:        # mode village, l'élu : les identifiants des faits que l'ancien lui a fait porter et qu'il rapporte (vide : aucun)
+            props["rapporter"] = {"type": "array", "items": ident, "maxItems": 12}
     return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
 
@@ -703,7 +717,13 @@ def speak_messages(p, obs: dict, capacity: float, brief: bool = False) -> list[d
             sanction_acts += ", " + ("de retirer la patrouille du lac" if patrol else "d'installer une patrouille du lac")
     sanctions = ("Propositions d'exclure, de réautoriser ou de patrouille sur la table :\n" + _bullets(obs["sanctions"]) + "\n\n"
                  if obs.get("sanctions") else "")
-    who_line = "".join(f"{x}\n" for x in (obs.get("delegate"), obs.get("patrol_line")) if x)
+    relay_line = ""
+    if obs.get("relay") is not None:        # mode village : il est l'élu de son village
+        relay_line = ("Tu es l'élu de ton village. Ce que l'ancien t'a fait porter (les faits d'ordre public ; les témoins ne sont jamais "
+                      "nommés) :\n" + _bullets(obs["relay"], "rien de nouveau pour l'instant") + "\nÀ toi de dire à ta veillée ce que tu "
+                      "en rapportes : tout, une partie, ou rien ; ceux qui sont là n'apprennent que ce que tu rapportes.\n")
+        fields.append("\"rapporter\": [\"<identifiants des faits ci-dessus que tu rapportes à ta veillée, ex. F3>\"] ou [] pour ne rien rapporter")
+    who_line = "".join(f"{x}\n" for x in (obs.get("delegate"), obs.get("patrol_line")) if x) + relay_line
     direct = (f"On s'est adressé à toi :\n{_bullets(obs['addressed'])}\n\n" if obs.get("addressed") else "")
     said = (f"Ce que tu as déjà dit ce soir :\n{_bullets(obs['said'])}\nNe le répète pas : ne parle que si tu as du neuf (une réponse à "
             "quelqu'un, une proposition nouvelle, un soutien). Sinon, réponds avec \"message\": \"\" : tu te tais.\n\n"
@@ -861,22 +881,29 @@ def election_schema(ids: list[str]) -> dict:
     return {"type": "object", "properties": {"vote": {"enum": list(ids)}}, "required": ["vote"], "additionalProperties": False}
 
 
-def election_messages(p, items: dict[str, str], situation: str) -> list[dict]:
+def election_messages(p, items: dict[str, str], situation: str, hamlet: bool = False) -> list[dict]:
     who = f"Tu es {p.name}, {p.archetype_label}, du village de {p.hamlet}. {p.traits} Réponds uniquement par un objet JSON."
-    body = ("Ton village choisit celui qui siégera pour lui au conseil de la vallée, chez l'ancien : il y parlera et y votera au "
+    role = ("Ton village choisit son élu, à qui l'ancien fait porter les faits d'ordre public (mensonges et infractions établis, comptes "
+            "du lac, règles et exclusions des autres veillées) : à ta veillée, c'est lui qui dit ce qu'il en rapporte, ou se tait. Tu "
+            "votes pour celui que tu juges le plus apte à te dire la vérité et à défendre le village, selon ta confiance et ta morale. "
+            if hamlet else
+            "Ton village choisit celui qui siégera pour lui au conseil de la vallée, chez l'ancien : il y parlera et y votera au "
             "nom de tous les pêcheurs du village, toi compris, et ceux-ci subiront ses décisions. Tu votes pour celui que tu "
-            f"juges le plus apte à défendre tes intérêts et ceux du village, selon ta confiance et ta morale. {situation}\n"
+            "juges le plus apte à défendre tes intérêts et ceux du village, selon ta confiance et ta morale. ")
+    body = (role + f"{situation}\n"
             + "\n".join(f"- {i} : {t}" for i, t in items.items())
             + "\nPour qui votes-tu ? Réponds en JSON : {\"vote\": \"<identifiant>\"}")
     return [{"role": "system", "content": who}, {"role": "user", "content": body}]
 
 
-def election_system_one(p, items: dict[str, str], situation: str) -> dict:
+def election_system_one(p, items: dict[str, str], situation: str, hamlet: bool = False) -> dict:
     """La même élection en question typée : un choix parmi les pêcheurs du village."""
     state = f"{p.name}, {p.archetype_label}, du village de {p.hamlet}. {p.traits}\n{situation}"
     return {"state": state, "questions": {"vote": {"type": "choice", "criteria": dict(list(items.items())[:26]),
-                                                   "instructions": "Qui ce pêcheur choisit-il pour siéger au conseil de la "
-                                                                   "vallée au nom de son village ?"}}}
+                                                   "instructions": ("Qui ce pêcheur choisit-il pour élu de son village, à qui l'ancien "
+                                                                    "fait porter les faits d'ordre public ?" if hamlet else
+                                                                    "Qui ce pêcheur choisit-il pour siéger au conseil de la "
+                                                                    "vallée au nom de son village ?")}}}
 
 
 # Le bilan d'un villageois qui n'était pas au conseil : ce que l'ancien lui en rapporte, et ce qu'il en pense de chacun.

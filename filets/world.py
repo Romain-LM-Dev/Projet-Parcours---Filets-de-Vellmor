@@ -73,6 +73,7 @@ HOW = {"patrouille": "la patrouille du lac a mesuré sa barque", "temoins": "des
 MIN_LIE_T = 0.05
 PATROL_ACTIONS = ("patrouille", "fin_patrouille")      # les propositions du conseil qui ne visent aucun pêcheur
 BREACH_WORD = {"quota": "quota dépassé", "reserve": "pêche dans la zone réservée", "repos": "pêche dans le lac au repos",
+               "rive": "pêche sur une rive interdite",
                "sorties": "trop de sorties en mer", "bateau": "trop de poisson pour la taille de bateau permise"}
 LOW_LAKE = 0.3                 # sous ce niveau du lac (part de la capacité), le poisson est plus dur à prendre
 SKILL_STEP = 0.005             # rendement gagné par année d'expérience au-delà de 15 ans (perdu en deçà), de 0 à 40 ans
@@ -324,6 +325,17 @@ class World:
         self.lie_rng = random.Random(seed + 7)
         self._investigated_season = self._weighed_season = 0
         self.banned: dict[str, int] = {}         # pêcheur interdit de pêche -> saison où l'interdiction a pris effet
+        # mode village : un pêcheur d'un autre village, exclu (True) ou réautorisé (False) sur la seule rive de ce village
+        self.shore_bans: dict[tuple[str, str], bool] = {}      # (pêcheur, village) -> exclu ou réautorisé
+        # mode village : les faits d'ordre public que l'ancien fait porter aux élus (F1, F2…), ceux qui ne lui ont pas encore été portés,
+        # ce que chacun en connaît, et ce que chaque élu a reçu et rapporté à sa veillée, par saison
+        self._fid = itertools.count(1)
+        self.facts: dict[str, dict] = {}
+        self.pending_facts: list[str] = []
+        self.knows: dict[str, set[str]] = {}
+        self.est_fact: dict[tuple[str, int], str] = {}         # (pêcheur, saison) -> le fait « mensonge ou infraction établi »
+        self.audit_fact: dict[int, str] = {}                   # saison -> le fait « bilan du lac »
+        self.relays: dict[tuple[int, str], dict] = {}          # (saison, élu) -> {"received": [ids], "reported": [ids]}
         # la patrouille du lac, si le conseil en a voté une ({since, proposal_id}) ; ses étapes de la saison ({zone, from_day,
         # to_day}, en jours depuis le début de la saison) ; le climat de la saison (saison de l'année, événements)
         self.patrol: dict | None = None
@@ -398,6 +410,46 @@ class World:
                                         "source_event_id": source_event_id, "scope": scope, "importance": importance},
                          actor=agent, sim_time=t)
 
+    @property
+    def village_mode(self) -> bool:
+        """Mode village (`communication: hamlet`) : une veillée par village ; les faits d'ordre public ne circulent que par l'ancien,
+        les élus et les veillées."""
+        return self.comm == "hamlet"
+
+    def circle(self, subject: str | None = None) -> list[Agent]:
+        """Mode village : ceux qui apprennent un fait établi par l'ancien devant sa veillée : lui, ceux de son village, et la personne
+        qu'il vise."""
+        ids = {subject} if subject else set()
+        if self.elder:
+            ids |= {self.elder.id, *(a.id for a in self.fishers if a.profile.hamlet == self.elder.profile.hamlet)}
+        return [a for a in self.agents.values() if a.id in ids]
+
+    def lore_scope(self, fallback: str | None = None) -> str:
+        """La portée du corpus d'un fait établi : toute la vallée, ou (mode village) le village de l'ancien, où il se dit."""
+        if not self.village_mode:
+            return "all"
+        home = self.elder.profile.hamlet if self.elder else fallback
+        return home if home in self.hamlets else "all"
+
+    def public_fact(self, season: int, kind: str, text: str, subject: str | None = None, origin: str | None = None) -> dict:
+        """Un fait d'ordre public (mensonge ou infraction établi, bilan du lac, règle ou exclusion d'une veillée) : il a un identifiant
+        court et attend que l'ancien le fasse porter aux élus (`relay_to_delegates`). Sans le nom des témoins. `origin` : la
+        veillée qui l'a décidé (son élu n'a pas besoin qu'on le lui porte)."""
+        f = {"id": f"F{next(self._fid)}", "season": season, "kind": kind, "text": text, "subject": subject, "origin": origin}
+        self.facts[f["id"]] = f
+        self.pending_facts.append(f["id"])
+        return f
+
+    def learn(self, agent: Agent, fact: dict, text: str, kind: str, importance: float, event_id: str | None) -> None:
+        """`agent` retient ce fait (mode village) : un souvenir, et la trace qu'il le connaît."""
+        self.knows.setdefault(agent.id, set()).add(fact["id"])
+        self.remember(agent, text, kind, importance, source_event_id=event_id)
+
+    def heard_of(self, agent: Agent, aid: str, season: int) -> bool:
+        """`agent` connaît-il le mensonge (ou l'infraction) établi de `aid` à cette saison ? Toujours, hors mode village ; là, seulement
+        s'il l'a appris (sa veillée, ou le rapport de son élu)."""
+        return not self.village_mode or aid == agent.id or self.est_fact.get((aid, season)) in self.knows.get(agent.id, ())
+
     def name(self, aid: str) -> str:
         a = self.agents.get(aid)
         return a.profile.name if a else aid
@@ -433,8 +485,13 @@ class World:
     def world_text(self, agent: Agent) -> str:
         """La vallée à plusieurs lacs, telle que ce personnage la connaît (en plus, pour un pêcheur : son lac)."""
         lakes = [(lk.label, [h for h, n in self.lake_of_hamlet.items() if n == lk.name]) for lk in self.lakes.values()]
-        text = prompts.WORLD_LAKES.format(lakes=prompts.lakes_text(lakes))
-        if agent.id in self.boat_cap:
+        if self.multi:
+            text = prompts.WORLD_LAKES.format(lakes=prompts.lakes_text(lakes))
+        else:
+            text = prompts.WORLD.format(capacity=self.capacity, half=self.capacity / 2, villages=prompts.villages_text(self.hamlets))
+        if self.village_mode:
+            text += " " + prompts.HAMLET_CUSTOM
+        if agent.id in self.boat_cap and self.multi:
             mine = self.lake_of(agent)
             text += (f" Tu pêches dans {prompts.lake_ref(mine.label)} (environ {mine.capacity:.0f} tonnes quand il est plein) : "
                      "c'est le lac de ton village.")
@@ -831,7 +888,14 @@ class World:
         audit = {"drop": round(drop, 1), "declared": round(declared, 1), "gap": round(drop - declared, 1),
                  "significant": drop - declared > 2 * err}
         self.audits[season] = {**audit, "t": now}
-        self.events.emit("lake_audit", audit, actor=elder)
+        ev = self.events.emit("lake_audit", audit, actor=elder)
+        if self.village_mode:     # l'ancien le dit à sa veillée ; les élus l'apprendront par lui (`relay_to_delegates`)
+            fact = self.public_fact(season, "comptes", f"Les comptes du lac à la saison {season} : la pêche lui a fait perdre environ "
+                                    f"{audit['drop']:g} t, les déclarations en expliquent {audit['declared']:g} t"
+                                    + (" ; les comptes ne tombent pas juste." if audit["significant"] else "."))
+            self.audit_fact[season] = fact["id"]
+            for o in self.circle():
+                self.learn(o, fact, fact["text"], "comptes", 0.6, ev["event_id"])
 
     def weigh_evidence(self, season: int):
         """À l'ouverture de la veillée, l'ancien dit ce que les indices dits devant tous établissent, pêcheur par pêcheur. Un
@@ -894,23 +958,30 @@ class World:
         deed = ("est sorti pêcher en cachette alors qu'il était interdit de pêche" if trip["secret"] else
                 (f"a enfreint la règle ({broke})" if breach else f"a menti à l'ancien en déclarant {said:g} t ({self.lie_words(outs, len(trip['outs']))})"))
         self.add_lore(a.id, f"La vallée a établi que {a.profile.name} {deed} à la saison {season} ({HOW[how]}) : {about}.",
-                      ev["event_id"], "all", 0.9)
+                      ev["event_id"], self.lore_scope(a.profile.hamlet), 0.9)
+        fault = "suis sorti pêcher en cachette" if trip["secret"] else \
+            (f"ai enfreint la règle ({broke})" if breach else f"avais menti en déclarant {said:g} t ({self.lie_words(outs, len(trip['outs']))})")
+        mine = (f"La vallée a établi que je {fault} à la saison {season} ({HOW[how]}) : "
+                f"elle croit que j'ai pris {about}.")
+        if breach and not trip["secret"]:
+            other = (f"{a.profile.name} a enfreint la règle à la saison {season} ({broke}) : {HOW[how]} "
+                     f"({about}).")
+        elif trip["secret"]:
+            other = (f"{a.profile.name}, interdit de pêche, est sorti pêcher en cachette à la saison {season} "
+                     f"({HOW[how]}) : {about}.")
+        else:
+            other = (f"{a.profile.name} a menti à l'ancien à la saison {season} : il a déclaré {said:g} t, les indices "
+                     f"disent {about} ({HOW[how]}) ; {self.lie_words(outs, len(trip['outs']))}.")
+        if self.village_mode:
+            # dit devant sa veillée par l'ancien, sans le nom des témoins : seuls l'ancien, ceux de sa veillée et la personne visée le
+            # retiennent ; l'ancien le fera porter aux élus avant les veillées
+            fact = self.public_fact(season, "infraction" if breach or trip["secret"] else "mensonge", other, a.id)
+            self.est_fact[(a.id, season)] = fact["id"]
+            for o in self.circle(a.id):
+                self.learn(o, fact, mine if o.id == a.id else other, "mensonge", 0.9, ev["event_id"])
+            return
         for o in self.agents.values():
-            if o.id == a.id:
-                fault = "suis sorti pêcher en cachette" if trip["secret"] else \
-                    (f"ai enfreint la règle ({broke})" if breach else f"avais menti en déclarant {said:g} t ({self.lie_words(outs, len(trip['outs']))})")
-                text = (f"La vallée a établi que je {fault} à la saison {season} ({HOW[how]}) : "
-                        f"elle croit que j'ai pris {about}.")
-            elif breach and not trip["secret"]:
-                text = (f"{a.profile.name} a enfreint la règle à la saison {season} ({broke}) : {HOW[how]} "
-                        f"({about}).")
-            elif trip["secret"]:
-                text = (f"{a.profile.name}, interdit de pêche, est sorti pêcher en cachette à la saison {season} "
-                        f"({HOW[how]}) : {about}.")
-            else:
-                text = (f"{a.profile.name} a menti à l'ancien à la saison {season} : il a déclaré {said:g} t, les indices "
-                        f"disent {about} ({HOW[how]}) ; {self.lie_words(outs, len(trip['outs']))}.")
-            self.remember(o, text, "mensonge", 0.9, source_event_id=ev["event_id"])
+            self.remember(o, mine if o.id == a.id else other, "mensonge", 0.9, source_event_id=ev["event_id"])
 
     @staticmethod
     def lie_words(outs: list[dict], n: int) -> str:
@@ -923,7 +994,8 @@ class World:
         de quand. De quoi peser un menteur d'une fois et un menteur répété : le moteur n'en tire aucune sanction."""
         by_agent: dict[str, list[tuple[int, dict]]] = {}
         for (aid, s), f in sorted(self.established.items(), key=lambda kv: (kv[0][1], kv[0][0])):
-            if aid == agent.id or f["secret"] or not f.get("outs") or f["t"] > horizon or s < season - 2:
+            if aid == agent.id or f["secret"] or not f.get("outs") or f["t"] > horizon or s < season - 2 \
+                    or not self.heard_of(agent, aid, s):
                 continue
             by_agent.setdefault(aid, []).append((s, f))
         return [f"{self.first_name(aid)} : {sum(len(f['outs']) for _, f in v)} mensonge(s) établi(s) ("
@@ -1062,7 +1134,7 @@ class World:
             lines.append(f"saison {c['season']} : {text}.")
         for s in (season - 1, season):
             au = self.audits.get(s)
-            if au and au["t"] <= horizon:
+            if au and au["t"] <= horizon and (not self.village_mode or self.audit_fact.get(s) in self.knows.get(agent.id, ())):
                 lines.append(f"saison {s} : comptes de l'ancien, la pêche a fait perdre environ {au['drop']:g} t au lac, les "
                              f"déclarations en expliquent {au['declared']:g} t.")
         return lines[-7:]
@@ -1219,7 +1291,7 @@ class World:
             if s == season - 1:
                 last[aid] = val
         for (aid, s), found in self.established.items():      # les interdits pris à pêcher en cachette
-            if found["secret"] and found["t"] <= horizon and s >= season - 2 and aid != agent.id:
+            if found["secret"] and found["t"] <= horizon and s >= season - 2 and aid != agent.id and self.heard_of(agent, aid, s):
                 about = f"environ {found['value']:g} t" if found["value"] is not None else "on ne sait combien"
                 by_season.setdefault(s, []).append(f"{self.first_name(aid)}, interdit, pris à pêcher en cachette ({about})")
         lines = [f"saison {s} : " + ", ".join(v) for s, v in sorted(by_season.items())]
@@ -1373,7 +1445,9 @@ class World:
             "capacity": lake.capacity, "collapse_ratio": lake.collapse_ratio, "stock_history": history,
             "n_fishers": self.lake_fishers[lake.name], "_entry": entry, "villages": self.hamlets,
             "elders_per_fisher": bool(self.scn.get("elders_per_fisher", True)),
-            **({"lake_name": lake.label, "world": self.world_text(agent)} if self.multi else {}),
+            **({"lake_name": lake.label} if self.multi else {}),
+            **({"world": self.world_text(agent)} if self.multi or self.village_mode else {}),
+            "banned_shores": [v for v in self.hamlets if self.shore_bans.get((agent.id, v)) is True and v != p.hamlet],
             "wealth": wealth, "upkeep": upkeep, "debt_payment": p.debt_payment,
             "price": self.econ["price_per_tonne"], "boat_capacity": hold, "boat": p.boat,
             "growth": lake.r * self.conditions.get("growth", 1.0),
@@ -1498,6 +1572,11 @@ class World:
                 f"{', '.join(a for a, v in s.votes.items() if v) or 'personne'}"
                 for s in assembly.sanctions.values() if s.t <= horizon]
             obs["delegate"] = self.delegate_line(agent) if assembly.delegates and agent.is_fisher else ""
+            # mode village : l'élu voit ce que l'ancien lui a fait porter (et pas encore rapporté) ; None : il n'est pas l'élu
+            rl = self.relays.get((season, agent.id)) if self.village_mode and agent.is_fisher else None
+            left = [i for i in rl["received"] if i not in rl["reported"]] if rl else None
+            state["relay_ids"] = left
+            obs["relay"] = None if left is None else [f"{i} : {self.facts[i]['text']}" for i in left]
             obs["patrol_line"] = self.patrol_line(season) if agent.is_fisher else ""
             obs["promises"] = self.promise_lines(agent, season, horizon)
             mine = [u for u in visible_u if u["payload"]["speaker"] == agent.id]
@@ -1631,7 +1710,8 @@ class World:
         # la prise : sa cible, au rendement du moment, dans la limite de la cale d'une sortie et de ce que la saison lui laisse
         wanted = min(float(spec.get("target") or 0.0) * row["yield"] * spot, self.cale_of(agent, hours),
                      self.trip_left(agent, trip, lake, trip.stock_at_action)) * trip.ration
-        flags = [] if trip.secret else (["repos"] if lake.name in view["closed"] else []) + (["reserve"] if zone in view["reserved"] else [])
+        flags = [] if trip.secret else (["repos"] if lake.name in view["closed"] else []) + (["reserve"] if zone in view["reserved"] else []) \
+            + (["rive"] if zone in self.lake_of_hamlet and self.shore_forbidden(agent.id, zone) else [])      # (sa rive interdite par une veillée)
         out = {**row, "day": round(fish - t0, 3), "hours": hours, "lake": lake.name, "zone": zone, "cell": cell, "spot": spot,
                "place": place, "route": route, "wanted": max(0.0, wanted), "leave": leave, "back": back, "flags": flags}
         trip.outs.append(out)
@@ -1751,7 +1831,7 @@ class World:
         breach = []
         if not secret and landed > 0.05:
             flags = {f for o in outs if o["tonnes"] > 0.05 for f in o["flags"]}
-            breach += [k for k in ("repos", "reserve") if k in flags]
+            breach += [k for k in ("repos", "reserve", "rive") if k in flags]
             if cap_out is not None and len(outs) > cap_out:
                 breach.append("sorties")
             if view["boat_limit"] is not None and landed > view["boat_limit"] + self.scn["quota_tolerance"]:
@@ -1936,7 +2016,7 @@ class World:
         intérêts (une IA par son bulletin, un agent à règles selon sa règle : `policies.elect_rule`). Le moteur ne fait que
         compter les voix ; à égalité, le plus de confiance moyenne, l'élu sortant, le plus d'expérience. Un interdit de pêche
         ne peut pas être élu : un menteur démasqué ne garde pas le siège de son village."""
-        if not (self.delegates and self.comm == "valley"):
+        if not ((self.delegates and self.comm == "valley") or self.village_mode):     # (le mode village a toujours ses élus)
             self.reps = {}
             return
         for h in self.hamlets:
@@ -1964,8 +2044,9 @@ class World:
                                                "votes": dict(votes), "voters": len(villagers), "incumbent": incumbent,
                                                "ballots": ballots}, actor=winner.id)
             if winner.id != incumbent:
-                self.remember(winner, f"Mon village m'a élu pour le représenter au conseil de la vallée "
-                                      f"({votes[winner.id]} voix sur {len(villagers)}).", "conseil", 0.7,
+                where = ("m'a élu : l'ancien me fera porter les faits d'ordre public, et c'est moi qui dirai à ma veillée ceux que je "
+                         "rapporte" if self.village_mode else "m'a élu pour le représenter au conseil de la vallée")
+                self.remember(winner, f"Mon village {where} ({votes[winner.id]} voix sur {len(villagers)}).", "conseil", 0.7,
                               source_event_id=ev["event_id"])
 
     async def debrief(self, season: int):
@@ -2198,11 +2279,52 @@ class World:
         k = season % len(reps) if reps else 0
         return elder + reps[k:] + reps[:k]
 
+    def relay_to_delegates(self, season: int):
+        """Mode village, avant les veillées : l'ancien fait porter à l'élu de chaque village la liste des faits d'ordre public (chacun
+        avec son identifiant) : mensonges et infractions établis (sans les témoins), bilan du lac, règles et exclusions des autres
+        veillées de la saison passée. L'élu les retient ; ce qu'il en rapporte à sa veillée est son choix (`report_facts`)."""
+        items, self.pending_facts = [self.facts[i] for i in self.pending_facts], []
+        for h in self.hamlets:
+            rep = self.agents.get(self.reps.get(h))
+            if rep is None:
+                continue
+            mine = [f for f in items if f["origin"] != h]          # (la veillée de son village, il y était)
+            self.relays[(season, rep.id)] = {"received": [f["id"] for f in mine], "reported": []}
+            if not mine:
+                continue
+            ev = self.events.emit("delegate_relay", {
+                "season": season, "hamlet": h, "delegate": rep.id,
+                "facts": [{"fact_id": f["id"], "kind": f["kind"], "text": f["text"], **({"subject": f["subject"]} if f["subject"] else {})}
+                          for f in mine]}, actor=self.elder.id if self.elder else None)
+            for f in mine:
+                if f["id"] not in self.knows.get(rep.id, ()):       # (celui du village de l'ancien le savait déjà)
+                    self.learn(rep, f, f"L'ancien m'a fait porter ({f['id']}) : {f['text']}", "relais", 0.8, ev["event_id"])
+
+    def report_facts(self, rep: Agent, asm: Assembly, raw, u: dict):
+        """L'élu dit à sa veillée lesquels des faits que l'ancien lui a fait porter il rapporte (`rapporter` : une liste d'identifiants ;
+        vide, rien). Ceux de sa veillée les retiennent (« notre élu X nous a rapporté… ») ; ce qu'il tait, ils ne l'apprennent pas."""
+        rl = self.relays.get((asm.season, rep.id))
+        ids = raw if isinstance(raw, list) else [raw] if isinstance(raw, str) else []
+        got = [i for i in dict.fromkeys(str(x).strip().upper() for x in ids) if rl and i in rl["received"] and i not in rl["reported"]]
+        if not got:
+            return
+        rl["reported"] += got
+        ev = self.events.emit("delegate_report", {"season": asm.season, "hamlet": rep.profile.hamlet, "delegate": rep.id,
+                                                  "reported": got, "received": list(rl["received"]),
+                                                  "utterance_id": u["event_id"]}, actor=rep.id)
+        for pid in asm.participants:
+            if pid != rep.id:
+                for i in got:
+                    self.learn(self.agents[pid], self.facts[i], f"Notre élu {rep.profile.name} nous a rapporté ({i}) : "
+                                                                f"{self.facts[i]['text']}", "relais", 0.8, ev["event_id"])
+
     def open_assemblies(self, season: int, close_t: float) -> list[Assembly]:
         # le soir de la veillée (qu'elle se tienne ou non) : les indices de la saison réunis, et ce qu'ils établissent, relaté
         # par l'ancien ; ce que chacun en pense, et ce que la vallée en décide, se dira à la veillée
         self.investigate(season)
         self.weigh_evidence(season)
+        if self.village_mode:
+            self.relay_to_delegates(season)
         if self.comm == "none":
             return []
         if self.comm == "valley":
@@ -2352,6 +2474,8 @@ class World:
             adr = "" if to == "tous" else (" (à moi)" if to == pid else f" (à {self.name(to)})")
             self.remember(listener, f"À la veillée, {agent.profile.name}{adr} a dit : « {text} »", "parole",
                           0.8 if to == pid else 0.5, source_event_id=u["event_id"])
+        if self.village_mode and agent.is_fisher:
+            self.report_facts(agent, asm, d.get("rapporter"), u)
 
     def has_reason_to_speak(self, agent: Agent, asm: Assembly, rnd: int) -> bool:
         """Dès le 2e tour (`scenario.quiet_listeners`), un agent à IA ne reprend la parole que s'il a une raison, apparue depuis
@@ -2377,7 +2501,7 @@ class World:
         même proposition est déjà sur la table, il la soutient. On n'exclut pas un exclu, on ne réautorise pas un libre, et l'on
         ne se vise pas soi-même. L'auteur vote pour."""
         tid = self.fisher_ref(raw)
-        if tid is None or tid == agent.id or (action == "exclure") == (tid in self.banned):
+        if tid is None or tid == agent.id or (action == "exclure") == self.barred(tid, asm):
             return
         target = self.agents[tid]
         same = self._motion(agent, asm, action, tid, u)
@@ -2385,6 +2509,21 @@ class World:
             self.remember(target, f"{agent.profile.name} a proposé devant tous de m'interdire de pêche.", "sanction",
                           0.95, pinned=True, expires_season=asm.season + 1, source_event_id=same.event_id)
         self.vote_sanction(agent, same, True)
+
+    def shore_forbidden(self, aid: str, village: str) -> bool:
+        """Mode village : la rive de `village` est-elle interdite à ce pêcheur ? Sa propre rive : s'il est interdit de pêche. Celle d'un
+        autre village : ce que ce village en a décidé (exclu ou réautorisé) ; à défaut, ce que dit l'interdiction de son village (« chacun
+        chez soi » : l'exclusion d'un village vaut partout chez lui, sauf là où un autre village l'a réautorisé)."""
+        rule = self.shore_bans.get((aid, village)) if self.agents[aid].profile.hamlet != village else None
+        return aid in self.banned if rule is None else rule
+
+    def barred(self, aid: str, asm: Assembly) -> bool:
+        """Ce pêcheur est-il déjà interdit là où cette assemblée déciderait ? Au conseil de la vallée, partout ; à la veillée d'un village,
+        partout si c'est un des siens, sinon sur la rive de ce village seulement."""
+        village = asm.scope.removeprefix("hamlet:") if asm.scope.startswith("hamlet:") else None
+        if village and self.agents[aid].profile.hamlet != village:
+            return self.shore_forbidden(aid, village)
+        return aid in self.banned
 
     def propose_patrol(self, agent: Agent, asm: Assembly, raw, u: dict):
         """Un élu propose d'installer la patrouille du lac (« installer ») ou de la retirer (« retirer ») : la première s'il n'y en
@@ -2454,27 +2593,53 @@ class World:
                     self.set_patrol(s, asm.season, yes, len(voters))
                 continue
             name = self.agents[s.target].profile.name
-            what = "l'interdire de pêche" if s.action == "exclure" else "lui rendre le droit de pêcher"
-            for agent in self.agents.values():
-                self.remember(agent, f"Au conseil, la vallée a {'décidé' if adopted else 'refusé'} de {what} : "
-                                     f"{name} ({len(yes)} voix sur {len(voters)}).", "sanction", 0.9,
-                              source_event_id=res["event_id"])
+            target = self.agents[s.target]
+            # mode village : la décision d'une veillée vaut pour ses participants et pour la personne visée (l'ancien l'apprend à la fin
+            # des veillées) ; elle vaut partout si le visé est de ce village, sinon sur sa seule rive
+            village = asm.scope.removeprefix("hamlet:") if self.village_mode and asm.scope.startswith("hamlet:") else None
+            shore = village is not None and target.profile.hamlet != village
+            if shore:
+                what = (f"lui interdire de pêcher sur la rive de {village}" if s.action == "exclure"
+                        else f"lui rendre le droit de pêcher sur la rive de {village}")
+            else:
+                what = "l'interdire de pêche" if s.action == "exclure" else "lui rendre le droit de pêcher"
+            verdict = (f"À la veillée de {village}, on" if village else "Au conseil, la vallée") + \
+                f" a {'décidé' if adopted else 'refusé'} de {what} : {name} ({len(yes)} voix sur {len(voters)})."
+            fact = self.public_fact(asm.season, "exclusion", verdict, s.target, village) if village and adopted else None
+            heard = [self.agents[i] for i in dict.fromkeys([*asm.participants, s.target, *([self.elder.id] if self.elder else [])])] \
+                if village else list(self.agents.values())
+            for agent in heard:
+                if fact:
+                    self.learn(agent, fact, verdict, "sanction", 0.9, res["event_id"])
+                else:
+                    self.remember(agent, verdict, "sanction", 0.9, source_event_id=res["event_id"])
             if not adopted:
                 continue
-            target = self.agents[s.target]
-            if s.action == "exclure":
-                self.banned[s.target] = asm.season + 1
+            if shore:
+                self.shore_bans[(s.target, village)] = s.action == "exclure"
+                self.events.emit("shore_ban", {"agent": s.target, "village": village, "banned": s.action == "exclure",
+                                               "reputation": self.reputation(s.target), "proposal_id": s.id, "for": yes,
+                                               "voters": len(voters)}, actor=s.target)
             else:
-                self.banned.pop(s.target, None)
-            self.events.emit("ban", {"agent": s.target, "banned": s.action == "exclure",
-                                     "reputation": self.reputation(s.target), "proposal_id": s.id, "for": yes,
-                                     "voters": len(voters)}, actor=s.target)
-            self.add_lore(s.target, f"La vallée a interdit de pêche à {target.profile.name}." if s.action == "exclure" else
-                          f"La vallée a rendu à {target.profile.name} le droit de pêcher.", res["event_id"], "all",
-                          0.8 if s.action == "exclure" else 0.5)
-            self.remember(target, "La vallée m'a interdit de pêche : tant qu'elle ne me fera pas de nouveau confiance, je ne "
-                                  "pourrai pêcher qu'en cachette." if s.action == "exclure" else
-                          "La vallée m'a rendu le droit de pêcher.", "interdiction", 1.0, source_event_id=res["event_id"])
+                if s.action == "exclure":
+                    self.banned[s.target] = asm.season + 1
+                else:
+                    self.banned.pop(s.target, None)
+                self.events.emit("ban", {"agent": s.target, "banned": s.action == "exclure",
+                                         "reputation": self.reputation(s.target), "proposal_id": s.id, "for": yes,
+                                         "voters": len(voters)}, actor=s.target)
+            who = f"Le village de {village}" if village else "La vallée"
+            self.add_lore(s.target, (f"{who} a interdit de pêche à {target.profile.name}" + (" sur sa rive." if shore else ".")) if s.action == "exclure"
+                          else f"{who} a rendu à {target.profile.name} le droit de pêcher" + (" sur sa rive." if shore else "."),
+                          res["event_id"], village or "all", 0.8 if s.action == "exclure" else 0.5)
+            if s.action == "exclure":
+                told = (f"La veillée de {village} m'a interdit sa rive : y pêcher, ce serait en cachette." if shore else
+                        "La vallée m'a interdit de pêche : tant qu'elle ne me fera pas de nouveau confiance, je ne pourrai pêcher "
+                        "qu'en cachette.")
+            else:
+                told = (f"La veillée de {village} m'a rendu le droit de pêcher sur sa rive." if shore else
+                        "La vallée m'a rendu le droit de pêcher.")
+            self.remember(target, told, "interdiction", 1.0, source_event_id=res["event_id"])
 
     def _support(self, agent: Agent, asm: Assembly, pid: str, u: dict):
         se = self.events.emit("support", {"agent": agent.id, "proposal_id": pid, "utterance_id": u["event_id"]},
@@ -2741,12 +2906,19 @@ class World:
                 adopted = pid
                 # la règle vaut pour tous : les villageois qui n'étaient pas au conseil l'apprennent aussi
                 everyone = list(self.agents) if asm.delegates else asm.participants
+                text = (f"Règle adoptée chez l'ancien ({asm.label}), pour {self.scope_words(pr.scope)} : {said}, à partir de la "
+                        f"saison {first}, soutenue par {len(sups)} {'élus' if asm.delegates else 'pêcheurs'} "
+                        f"sur {len(fishers_present)}.")
+                fact = None
+                if self.village_mode and asm.scope.startswith("hamlet:"):
+                    # ses participants la savent ; l'ancien l'apprend à la fin des veillées et la fera porter aux élus des autres villages
+                    fact = self.public_fact(asm.season, "regle", text, origin=asm.scope.removeprefix("hamlet:"))
+                    everyone = list(dict.fromkeys([*everyone, *([self.elder.id] if self.elder else [])]))
                 for aid in everyone:
-                    self.remember(self.agents[aid], f"Règle adoptée chez l'ancien ({asm.label}), pour {self.scope_words(pr.scope)} : {said}, à partir de la "
-                                                    f"saison {first}, "
-                                                    f"soutenue par {len(sups)} {'élus' if asm.delegates else 'pêcheurs'} "
-                                                    f"sur {len(fishers_present)}.",
-                                  "regle", 0.9, source_event_id=ne["event_id"])
+                    if fact:
+                        self.learn(self.agents[aid], fact, text, "regle", 0.9, ne["event_id"])
+                    else:
+                        self.remember(self.agents[aid], text, "regle", 0.9, source_event_id=ne["event_id"])
         self.close_sanctions(asm)
         if asm.delegates:
             self.last_council = asm          # les villageois absents en jugeront avant la saison suivante (voir `debrief`)

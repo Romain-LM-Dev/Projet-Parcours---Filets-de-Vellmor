@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "properties": {
+    "season": {
+      "type": "integer"
+    },
+    "hamlet": {
+      "type": "string"
+    },
+    "delegate": {
+      "type": "string"
+    },
+    "reported": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "received": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "utterance_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "season",
+    "hamlet",
+    "delegate",
+    "reported",
+    "received",
+    "utterance_id"
+  ],
+  "additionalProperties": false
+}

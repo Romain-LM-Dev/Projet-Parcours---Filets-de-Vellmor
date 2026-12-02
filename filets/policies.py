@@ -157,6 +157,12 @@ def elect_rule(others: dict[str, float], experience: dict[str, int], me: str) ->
     return max(others, key=lambda c: (others[c], experience.get(c, 0), c))
 
 
+def relay_rule(archetype: str, facts: list[tuple[str, str | None]], me: str) -> list[str]:
+    """Mode village : les faits (identifiant, personne visée) qu'un élu à règles rapporte à sa veillée parmi ceux que l'ancien lui a
+    fait porter. Pour tous les caractères, la même règle simple : il rapporte tout, sauf ce qui l'accuse lui-même (il le tait)."""
+    return [i for i, subject in facts if subject != me]
+
+
 # Ce que chaque caractère laisse peser en plus de la table : l'indulgence envers un voisin (qu'on a vu au travail, qu'on retrouve au
 # marché) et le poids de ce qu'on dit du pêcheur dans la vallée.
 KIN_SOFT = {"ancienne_famille": 0.25, "nouveau_venu": 0.25, "taiseux": 0.0, "beau_parleur": 0.1, "ancien": 0.0}

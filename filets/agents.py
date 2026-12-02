@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from . import prompts, routing
 from .llm import detect_drift, extract_json, to_number
 from .memory import MemoryStore
-from .policies import at_lake, catch_rule, declare_outing, declare_rule, elect_rule, lake_choice_rule, outing_rule, rule_choices, speak_rule, trust_rule
+from .policies import at_lake, catch_rule, declare_outing, declare_rule, elect_rule, lake_choice_rule, outing_rule, relay_rule, rule_choices, speak_rule, trust_rule
 from .rules import DUREES, LONG_H, quand_hours
 from .profiles import Profile
 
@@ -93,7 +93,8 @@ async def _ask_llm(world, agent: Agent, purpose: str, messages: list[dict], stat
             "schema": schema or (prompts.REFLEX_SCHEMA if reflex else prompts.answer_schema(
                 purpose, brief, agent.is_fisher, [world.first_name(a.id) for a in world.fishers if a.id != agent.id],
                 state.get("lake_labels") if purpose in ("catch", "plan") else None,
-                state.get("catch_extras") if purpose in ("catch", "plan") else None)),
+                state.get("catch_extras") if purpose in ("catch", "plan") else None,
+                purpose == "speak" and state.get("relay_ids") is not None)),
             "seed": _seed(world, agent, purpose, state)}                  # le schéma est imposé aux fournisseurs qui le savent
     if max_tokens:
         hint["max_tokens"] = max_tokens
@@ -417,6 +418,11 @@ async def speak(world, agent: Agent, assembly, rnd: int, horizon: float) -> Outc
                            "quota": state["quota"]}}
     if p.kind == "rule":
         data, rule = speak_rule(arch, state)
+        if state.get("relay_ids") is not None:      # mode village, l'élu : il relaie selon son archétype (`policies.relay_rule`)
+            said = relay_rule(arch, [(i, world.facts[i]["subject"]) for i in state["relay_ids"]], agent.id)
+            data = {**data, "rapporter": said}
+            if said and not str(data.get("message", "")).strip():     # (un silence ne rapporte rien : il le dit donc à voix haute)
+                data["message"] = "Voici ce que l'ancien m'a fait porter : " + " ".join(world.facts[i]["text"] for i in said)
         dec = world.events.emit("decision", {**common, "justification": f"Règle appliquée : {rule}.", "rule": rule,
                                              "fallback": False, "model": None, "tier": None, "llm_call_id": None},
                                 actor=agent.id)
@@ -543,10 +549,10 @@ async def ballot_election(world, voter: Agent, candidates: list[Agent], season: 
     items = {c.id: world.candidate_line(voter, c, season) for c in candidates}
     situation = f"Tes finances : {voter.wealth:.0f} écus" + \
         (f", une dette de {voter.profile.debt_payment:.0f} écus par saison." if voter.profile.debt_payment else ".")
-    data, _, _ = await _ask_llm(world, voter, "vote", prompts.election_messages(voter.profile, items, situation),
+    data, _, _ = await _ask_llm(world, voter, "vote", prompts.election_messages(voter.profile, items, situation, world.village_mode),
                                 {"round": 97}, "S1", schema=prompts.election_schema(ids),
                                 max_tokens=prompts.ELECTION_MAX_TOKENS,
-                                system_one=prompts.election_system_one(voter.profile, items, situation))
+                                system_one=prompts.election_system_one(voter.profile, items, situation, world.village_mode))
     vote = str((data or {}).get("vote", "")).strip().upper()
     return vote if vote in ids else None
 

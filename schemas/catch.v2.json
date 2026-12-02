@@ -83,7 +83,8 @@
           "reserve",
           "repos",
           "sorties",
-          "bateau"
+          "bateau",
+          "rive"
         ]
       }
     },

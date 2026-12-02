@@ -101,7 +101,7 @@ PAYLOADS: dict[str, dict] = {
                   "outings": {"type": "array", "items": {"type": "object"}},
                   "cell": {"type": "array", "items": INT},     # la parcelle du lac où il a pêché (i, j sur la maille des lacs)
                   # les règles de pêche enfreintes par cette prise (la vérité) : reserve, repos, sorties, bateau (voir `rules.py`)
-                  "breach": {"type": "array", "items": {"enum": ["reserve", "repos", "sorties", "bateau"]}},
+                  "breach": {"type": "array", "items": {"enum": ["reserve", "repos", "sorties", "bateau", "rive"]}},
                   "declared": NUM,     # le total déclaré à l'ancien pour la saison (la somme des `report` de ses sorties)
                   "spot": NUM}),       # ce que ce coin a rendu : sa chance, et le poisson qu'y ont laissé les autres barques
     # ce que le pêcheur déclare à l'ancien en rentrant : les autres ne connaissent que `declared` ; la vraie prise (`landed`)
@@ -125,6 +125,14 @@ PAYLOADS: dict[str, dict] = {
                            "outings": {"type": "array", "items": {"type": "object"}}}),     # les sorties dont la déclaration est tenue pour fausse
     # interdit de pêche, ou levée de l'interdiction, par un vote de la vallée (`proposal_id`, ses voix `for` sur `voters`)
     "ban": obj({"agent": STR, "banned": BOOL, "reputation": NUM}, {"proposal_id": STR, "for": IDS, "voters": INT}),
+    # mode village : l'exclusion (ou la réautorisation) d'un pêcheur d'un AUTRE village ne vaut que sur la rive du village (`village`) dont
+    # la veillée l'a votée ; `ban` reste celle d'un pêcheur de son propre village (elle vaut partout)
+    "shore_ban": obj({"agent": STR, "village": STR, "banned": BOOL, "reputation": NUM}, {"proposal_id": STR, "for": IDS, "voters": INT}),
+    # mode village : avant les veillées, l'ancien fait porter à l'élu d'un village les faits d'ordre public (chacun avec son identifiant
+    # court ; jamais les témoins), puis l'élu dit à sa veillée lesquels il rapporte (`reported`, parmi `received`)
+    "delegate_relay": obj({"season": INT, "hamlet": STR, "delegate": STR,
+                           "facts": {"type": "array", "items": obj({"fact_id": STR, "kind": STR, "text": STR}, {"subject": STR})}}),
+    "delegate_report": obj({"season": INT, "hamlet": STR, "delegate": STR, "reported": IDS, "received": IDS, "utterance_id": STR}),
     # la patrouille du lac, si le conseil en a voté une : sa route de la saison (étapes : zone = un village ou « large », jours
     # depuis le début de la saison), décidée par son capitaine (un agent) ; puis son installation ou son retrait par un vote du conseil
     "patrol_route": obj({"season": INT, "legs": {"type": "array", "items": obj({"zone": STR, "from_day": NUM, "to_day": NUM},

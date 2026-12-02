@@ -28,7 +28,7 @@ import httpx
 from .bus import LocalBus
 from .catalog import (COMMUNICATIONS, COUNCILS, FLEETS, LIMITS, LLM_OPTIONS, REFLECTIONS, SPEEDS, build_catalog,
                       generate_world)
-from .config import deep_merge, load_config, normalize
+from .config import deep_merge, load_config, normalize, thin_villages
 from .console import console_printer, print_summary
 from .lakes import resolve_lakes
 from .pipeline import IndicatorPublisher
@@ -41,10 +41,21 @@ class GameRequestError(ValueError):
     """La demande de partie est invalide ; le message est destiné au joueur."""
 
 
-def validate_request(req: dict) -> list[str]:
-    """Erreurs (en français) d'une demande `start_game` ; liste vide si elle est valide."""
+def composition_warnings(req: dict) -> list[str]:
+    """Avertissements (en français, jamais bloquants) d'une demande `start_game` : en mode village, un village de moins de 3 pêcheurs."""
+    fishers = (req.get("population") or {}).get("fishers") if isinstance(req, dict) else None
+    if not isinstance(req, dict) or req.get("communication") != "hamlet" or not isinstance(fishers, list):
+        return []
+    return thin_villages([f.get("hamlet") for f in fishers if isinstance(f, dict)])
+
+
+def validate_request(req: dict, warnings: list[str] | None = None) -> list[str]:
+    """Erreurs (en français) d'une demande `start_game` ; liste vide si elle est valide. Si `warnings` est une liste, les avertissements
+    (`composition_warnings`) y sont ajoutés : ils ne bloquent pas la partie, l'interface les affiche."""
     if not isinstance(req, dict):
         return ["demande de partie invalide"]
+    if warnings is not None:
+        warnings += composition_warnings(req)
     errs = []
     lo, hi = LIMITS["seasons"]
     if not isinstance(req.get("seasons"), int) or isinstance(req.get("seasons"), bool) or not lo <= req["seasons"] <= hi:
