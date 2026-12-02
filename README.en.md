@@ -166,7 +166,7 @@ Diagrams and docs: [architecture § 1](docs/architecture.md#1-architecture), [§
 | `python -m filets run [--agents N] [--seasons S] [--config …] [--set clé=valeur]` | starts a run right away, saves it in `runs/<id>/` |
 | `python -m filets replay <id> [--speed 4] [--ws]` | replays a run **without any LLM call**, recomputes and compares the indicators |
 | `python -m filets verify <id>` | schemas, ordering, monotonicity of simulated time, temporal violations |
-| `python -m filets batch --config A.yaml --config B.yaml --runs 5 [--bus local\|kafka]` | repeated runs (successive seeds), mean ± standard deviation table, SQLite archiving; with `kafka`, waits for the `run_end` of the indicators service |
+| `python -m filets batch --config A.yaml --config B.yaml --runs 5 [--bus local\|kafka]` | repeated runs (successive seeds), mean ± standard deviation table, SQLite archiving; with `kafka`, the batch starts any missing `indicators` and `store` services itself (Kafka of the first `--config`), stops only those at the end, and waits for `run_end` |
 | `python -m filets query [analysis/queries.sql]` | reproducible queries on the history; `query analysis/queries_pg.sql --pg` on PostgreSQL |
 | `python -m filets retrieval <id> --sample 20` | sample of decisions and of what was retrieved, to annotate (F2) |
 | `python -m filets ingest [--pg]` | imports the saved runs into SQLite, or into PostgreSQL (`--pg`) |

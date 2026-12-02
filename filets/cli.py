@@ -236,6 +236,28 @@ def verify(run_id: str, cfg: dict) -> bool:
 
 # ------------------------------------------------------------------ runs répétés
 def batch(configs: list[str], runs: int, base_args, db_path: str | None, bus: str = "local") -> None:
+    """Runs répétés. Avec Kafka, lance d'abord les services absents (indicators, store) et ne coupe que les siens."""
+    keeper = None
+    if bus == "kafka":
+        from .services.keeper import ServiceKeeper
+
+        cfg0 = build_cfg(argparse.Namespace(**{**vars(base_args), "config": configs[0]}))
+        keeper = ServiceKeeper(configs[0], cfg0["bus"]["bootstrap"], ROOT / cfg0["output"]["runs_dir"], ROOT,
+                               events_topic=cfg0["bus"]["topics"]["events"])
+        try:
+            started = keeper.start()
+        except BaseException:
+            keeper.stop(drain=False)
+            raise
+        print("services Kafka : " + (", ".join(started) + " lancés par le batch" if started else "déjà en marche"))
+    try:
+        _batch(configs, runs, base_args, db_path, bus)
+    finally:
+        if keeper:
+            keeper.stop()
+
+
+def _batch(configs: list[str], runs: int, base_args, db_path: str | None, bus: str) -> None:
     rows = []
     for cpath in configs:
         for k in range(runs):
@@ -426,7 +448,8 @@ def main(argv=None):
     b.add_argument("--seasons", type=int)
     b.add_argument("--db", default="data/history.db")
     b.add_argument("--bus", choices=["local", "kafka"], default="local",
-                   help="kafka : chaque run publie dans Kafka (services indicators et store lancés à côté)")
+                   help="kafka : chaque run publie dans Kafka ; le batch lance lui-même les services indicators et store "
+                        "absents (config et Kafka de la première --config) et ne coupe que ceux-là à la fin")
 
     ing = sub.add_parser("ingest")
     ing.add_argument("run_ids", nargs="*")

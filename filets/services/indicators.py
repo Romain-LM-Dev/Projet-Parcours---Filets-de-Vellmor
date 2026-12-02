@@ -10,11 +10,22 @@ en cours de partie, il republie les indicateurs déjà émis ; les consommateurs
 from __future__ import annotations
 
 import asyncio
+import threading
 
 from .. import aio
-from ..bus import ensure_topics
+from ..bus import ensure_topics, kafka_consumer
 from ..pipeline import IndicatorPublisher
 from ._common import base_args, kafka_cfg
+
+
+def _presence(cfg, stop: threading.Event) -> None:
+    """Rend le service visible : membre du groupe `filets-indicators` (sur le topic des commandes, quasi muet)."""
+    c = kafka_consumer(cfg, "filets-indicators", ["commands"])
+    try:
+        while not stop.is_set():
+            c.poll(1.0)
+    finally:
+        c.close()
 
 
 async def amain(cfg):
@@ -26,6 +37,8 @@ async def amain(cfg):
     consumer = await aio.assigned_consumer(cfg, {"events": start})
     print("Service d'indicateurs à l'écoute de", cfg["bus"]["topics"]["events"], f"(depuis l'offset {start})")
     warned = False
+    presence = threading.Event()
+    threading.Thread(target=_presence, args=(cfg, presence), daemon=True).start()
     try:
         async for _topic, ev in aio.messages(consumer):
             out = pub.on_event(ev)
@@ -37,6 +50,7 @@ async def amain(cfg):
                 print(f"{out['sim_label']}  stock {v['stock_ratio'] * 100:.0f} %  norme {v['norm_index']:.2f}  "
                       f"décalage {out['payload']['lag_s'] * 1000:.0f} ms")
     finally:
+        presence.set()
         pub.close()
         await consumer.stop()
         await bus.aclose()
