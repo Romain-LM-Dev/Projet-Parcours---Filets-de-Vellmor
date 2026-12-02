@@ -3,6 +3,7 @@
 Le sommaire vient de la section « Documentation et diagrammes UML » du README. Les diagrammes sont dessinés par mermaid-cli
 (en SVG), le texte mis en page par marked, le PDF imprimé par le Chrome que mermaid-cli installe (puppeteer).
 Il faut Node.js (npx). Depuis la racine du dépôt :  python docs/uml/build_pdf.py
+Un autre document (Markdown et schémas Mermaid) : python docs/uml/build_pdf.py docs/recapitulatif.md (PDF à côté de lui).
 """
 from __future__ import annotations
 
@@ -64,25 +65,39 @@ def index() -> str:
     return re.sub(r"\[([^\]]+)\]\((?!http)[^)]*\)", r"\1", part)
 
 
-def main() -> None:
-    work = Path(tempfile.mkdtemp(prefix="filets-uml-"))
-    parts = [index()] + [re.sub(r"\[([^\]]+)\]\((?!http)[^)]*\.md[^)]*\)", r"\1", (UML / f"{n}.md").read_text(encoding="utf-8"))
-                         for n in ORDER]
-    (work / "all.md").write_text("\n\n".join(parts), encoding="utf-8")
+def render(md_text: str, out: Path, title: str, what: str) -> None:
+    """Markdown (avec ses schémas Mermaid) → PDF : mermaid-cli dessine les schémas, marked met en page, Chrome imprime."""
+    work = Path(tempfile.mkdtemp(prefix="filets-pdf-"))
+    (work / "all.md").write_text(md_text, encoding="utf-8")
     run(f'npx -y @mermaid-js/mermaid-cli@11.4.2 -i "{work / "all.md"}" -o "{work / "rendered.md"}" -e svg -b white')
     run(f'npx -y marked@14.1.0 --gfm -i "{work / "rendered.md"}" -o "{work / "body.html"}"')
     today = dt.date.today().strftime("%d/%m/%Y")
     cover = ('<section class="cover"><p class="kicker">Projet Parcours 2 · EIGSI</p><h1 class="title">FILETS</h1>'
-             '<p class="sub">La tragédie des communs au lac de Vellmor</p><p class="what">Diagrammes UML : cas d\'utilisation, '
-             f'séquences, communication et classes de chaque partie du projet ; dictionnaire des variables et des paramètres</p><p class="date">{today}</p></section>')
-    html = (f'<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>FILETS · Diagrammes UML</title>'
+             f'<p class="what">{what}</p><p class="date">{today}</p></section>')
+    html = (f'<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>{title}</title>'
             f'<style>{CSS}</style></head><body>{cover}{(work / "body.html").read_text(encoding="utf-8")}</body></html>')
     (work / "doc.html").write_text(html, encoding="utf-8")
     subprocess.run([chrome(), "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-                    "--generate-pdf-document-outline", f"--print-to-pdf={OUT}",
+                    "--generate-pdf-document-outline", f"--print-to-pdf={out}",
                     (work / "doc.html").as_uri()], check=True, capture_output=True)
-    print(f"{OUT} ({OUT.stat().st_size // 1024} Ko, {len(re.findall(rb'/Type\s*/Page[^s]', OUT.read_bytes()))} pages)")
+    print(f"{out} ({out.stat().st_size // 1024} Ko, {len(re.findall(rb'/Type\s*/Page[^s]', out.read_bytes()))} pages)")
+
+
+def main() -> None:
+    parts = [index()] + [re.sub(r"\[([^\]]+)\]\((?!http)[^)]*\.md[^)]*\)", r"\1", (UML / f"{n}.md").read_text(encoding="utf-8"))
+                         for n in ORDER]
+    render("\n\n".join(parts), OUT, "FILETS · Diagrammes UML",
+           "Diagrammes UML : cas d'utilisation, séquences, communication et classes de chaque partie du projet ; dictionnaire "
+           "des variables et des paramètres")
+
+
+def single(md: Path) -> None:
+    """Un document seul, PDF à côté de lui (liens vers les autres fichiers réduits à leur texte) :
+    python docs/uml/build_pdf.py docs/recapitulatif.md"""
+    text = md.read_text(encoding="utf-8")
+    title = re.search(r"^# (.+)$", text, re.M).group(1)
+    render(re.sub(r"\[([^\]]+)\]\((?!http)[^)]*\)", r"\1", text), md.with_suffix(".pdf"), title, title)
 
 
 if __name__ == "__main__":
-    main()
+    single(Path(sys.argv[1]).resolve()) if len(sys.argv) > 1 else main()

@@ -832,6 +832,9 @@ All these documents are in French. They describe how the game is built:
   parameters, and an A0 poster of all the classes:
   [docs/uml/FILETS-classes-A0.pdf](docs/uml/FILETS-classes-A0.pdf);
 * [docs/peche.md](docs/peche.md): fishing decided by the fisher (season plan, outings, declarations);
+* [docs/recapitulatif.md](docs/recapitulatif.md) ([PDF](docs/recapitulatif.pdf), in French): how the project is built
+  (components and ports, code, configuration, start-up, life cycle of a game) and all its flows (commands, state, events,
+  indicators, decisions, memory, time, season, gathering, interventions, storage, replay), each with its diagram;
 * Videos:
   * [docs/demo/README.md](docs/demo/README.md): how the videos are made;
   * [docs/demo/FILETS-demo.mp4](docs/demo/FILETS-demo.mp4): the demonstration (4 min 50);

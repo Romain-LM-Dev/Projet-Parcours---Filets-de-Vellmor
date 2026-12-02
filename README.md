@@ -848,6 +848,9 @@ Ces documents décrivent la construction du jeu :
   paramètres, et une affiche A0 de toutes les classes :
   [docs/uml/FILETS-classes-A0.pdf](docs/uml/FILETS-classes-A0.pdf) ;
 * [docs/peche.md](docs/peche.md) : la pêche décidée par le pêcheur (plan de saison, sorties, déclarations) ;
+* [docs/recapitulatif.md](docs/recapitulatif.md) ([PDF](docs/recapitulatif.pdf)) : la construction du projet (composants et ports,
+  code, configuration, démarrage, cycle de vie d'une partie) et tous ses flux (commandes, état, événements, indicateurs,
+  décisions, mémoire, temps, saison, veillée, interventions, stockage, rejeu), chacun avec son schéma ;
 * Vidéos :
   * [docs/demo/README.md](docs/demo/README.md) : comment les vidéos sont faites ;
   * [docs/demo/FILETS-demo.mp4](docs/demo/FILETS-demo.mp4) : la démonstration (4 min 50) ;
