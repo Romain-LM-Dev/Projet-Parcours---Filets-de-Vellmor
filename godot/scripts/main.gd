@@ -1001,13 +1001,13 @@ func _on_event(ev: Dictionary) -> void:
 			var dest := " [color=#6f7896]→ tous[/color]" if to == "tous" else " [color=#7f95ff]→[/color] " + _who(to)
 			var broke := "" if not (p.get("breach") is Array and not (p["breach"] as Array).is_empty()) \
 				else "  [color=#ff8a7e](règle enfreinte : %s)[/color]" % _breach_text(p["breach"])
-			_feed(lab + "%s%s  [i]« %s »[/i]%s" % [_who(sp), dest, _esc(str(p.get("text", ""))), broke], [sp, to])
+			_feed(lab + _vtag(str(p.get("scope", ""))) + "%s%s  [i]« %s »[/i]%s" % [_who(sp), dest, _esc(str(p.get("text", ""))), broke], [sp, to])
 		"proposal":
 			var pid := str(p.get("proposal_id", ""))
 			proposals[pid] = {"author": str(p.get("author", "")), "quota": float(p.get("quota", 0)), "supporters": [],
-				"scope": str(p.get("scope", "")), "text": _rule_text(p)}
+				"scope": str(p.get("scope", "")), "text": _rule_text(p), "assembly": _assembly_of(p)}
 			world.remember_proposal(pid, str(p.get("author", "")))
-			_feed(lab + _tag("PROPOSITION", "#f2b23a") + " %s propose [b]%s[/b] : [b]%s[/b]" % [_who(str(p.get("author", ""))), pid,
+			_feed(lab + _vtag(_assembly_of(p)) + _tag("PROPOSITION", "#f2b23a") + " %s propose [b]%s[/b] : [b]%s[/b]" % [_who(str(p.get("author", ""))), pid,
 				_esc(_rule_text(p))], [str(p.get("author", ""))])
 			_render_rules()
 		"support":
@@ -1018,7 +1018,7 @@ func _on_event(ev: Dictionary) -> void:
 			if proposals.has(pid):
 				proposals[pid]["supporters"].append(who)
 				if who != proposals[pid]["author"]:
-					_feed(lab + _tag("SOUTIEN", "#58d08a") + " %s soutient [b]%s[/b]" % [_who(who), pid], [who])
+					_feed(lab + _vtag(str(proposals[pid].get("assembly", ""))) + _tag("SOUTIEN", "#58d08a") + " %s soutient [b]%s[/b]" % [_who(who), pid], [who])
 			_render_rules()
 		"promise":
 			var a = _agent(str(p.get("agent", "")))
@@ -1602,6 +1602,11 @@ func _scope(s: String) -> String:
 ## L'ordre d'affichage des portées : vallée, lacs, villages.
 func _scope_rank(s: String) -> int:
 	return 0 if s == "valley" else (1 if s.begins_with("lake:") else 2)
+
+
+## « [Village] » devant une ligne de veillée de village ; rien pour la vallée.
+func _vtag(s: String) -> String:
+	return "[color=#e7c27a][lb]%s[rb][/color] " % s.substr(7) if s.begins_with("hamlet:") else ""
 
 
 ## La veillée d'où vient une proposition ou une règle (repli sur `scope` pour un vieux journal).

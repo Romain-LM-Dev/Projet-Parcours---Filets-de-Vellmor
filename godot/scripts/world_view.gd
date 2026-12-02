@@ -129,6 +129,10 @@ var sail := AStarGrid2D.new()       # les barques : l'eau seulement
 var hamlet_lake := {}               # village -> indice de son lac
 var patrol_routes := {}             # la route de chaque patrouille cette saison (capitaine -> étapes {zone, from_day, to_day})
 var patrol_season := 0
+var veillees := {}                  # veillées ouvertes : portée ("valley" | "hamlet:<Village>") -> assis (l'ancien d'abord)
+var salon_scope := ""               # la veillée que montre la scène
+var salon_manual := false           # vrai quand le joueur a choisi lui-même la veillée affichée
+var salon_tabs: HBoxContainer       # une touche par veillée de village ouverte
 var salon_ids: Array = []           # les assis de la veillée de la vallée (l'ancien d'abord), dans la scène à part
 var salon: Control                  # la scène de la veillée : à l'écran, par-dessus la carte (qui vit derrière, assombrie)
 var btn_salon_min: Button           # « Réduire » (aussi Échap), dans la scène
@@ -177,6 +181,8 @@ func _ready() -> void:
 	btn_salon_min.focus_mode = Control.FOCUS_NONE
 	btn_salon_min.pressed.connect(func() -> void: set_salon(false))
 	salon.add_child(btn_salon_min)
+	salon_tabs = HBoxContainer.new()
+	salon.add_child(salon_tabs)
 	btn_salon_open = Button.new()
 	btn_salon_open.text = "Rouvrir la veillée"
 	btn_salon_open.focus_mode = Control.FOCUS_NONE
@@ -213,6 +219,7 @@ func _on_resized() -> void:
 	var sr := _salon_rect()
 	btn_salon_min.position = Vector2(sr.end.x - 150.0, sr.position.y + 10.0)
 	btn_salon_min.size = Vector2(140.0, 30.0)
+	salon_tabs.position = sr.position + Vector2(14.0, 10.0)
 	btn_salon_open.position = Vector2(size.x * 0.5 - 80.0, size.y - 52.0)
 	btn_salon_open.size = Vector2(160.0, 34.0)
 	_layout_world()
@@ -631,8 +638,44 @@ func _salon_on() -> bool:
 func set_salon(on: bool) -> void:
 	if salon == null:
 		return
-	salon.visible = on and assembly_scope == "valley"
-	btn_salon_open.visible = not salon.visible and assembly_scope == "valley"
+	salon.visible = on and not veillees.is_empty()
+	btn_salon_open.visible = not salon.visible and not veillees.is_empty()
+	salon.queue_redraw()
+
+
+## Choisit la veillée montrée : `scope` s'il est ouvert, sinon celle du pêcheur sélectionné, de l'ancien, ou la première.
+func _show_veillee(scope: String = "", manual := false) -> void:
+	salon_manual = manual or (salon_manual and veillees.has(salon_scope))
+	if scope == "" or not veillees.has(scope):
+		if salon_manual and veillees.has(salon_scope):
+			scope = salon_scope
+		else:
+			var best := -1
+			scope = ""
+			for k in veillees:                # le pêcheur sélectionné d'abord, puis l'ancien, puis la première
+				var ids: Array = veillees[k]
+				var sc := 1
+				if not ids.is_empty() and str(agents.get(ids[0], {}).get("info", {}).get("role", "")) == "ancien":
+					sc = 2
+				if ids.has(selected):
+					sc = 3
+				if sc > best:
+					best = sc
+					scope = str(k)
+	salon_scope = scope
+	salon_ids = veillees.get(scope, []).duplicate()
+	for c in salon_tabs.get_children():
+		c.queue_free()
+		salon_tabs.remove_child(c)
+	if veillees.size() > 1:
+		for k in veillees:
+			var b := Button.new()
+			b.text = str(k).trim_prefix("hamlet:")
+			b.toggle_mode = true
+			b.button_pressed = str(k) == scope
+			b.focus_mode = Control.FOCUS_NONE
+			b.pressed.connect(_show_veillee.bind(str(k), true))
+			salon_tabs.add_child(b)
 	salon.queue_redraw()
 
 
@@ -1110,7 +1153,10 @@ func reset_world(agent_list: Array, cap: float, days: float = 30.0, hamlets: Arr
 	assembly_scope = ""
 	patrol_routes.clear()
 	patrol_season = 0
-	salon_ids.clear()
+	veillees.clear()
+	salon_scope = ""
+	salon_manual = false
+	_show_veillee()
 	set_salon(false)
 	hamlet_fires.clear()
 	var per_hamlet := {}
@@ -1294,7 +1340,8 @@ func on_event(ev: Dictionary) -> void:
 						ids.append(sx)
 				for aid in agents:                   # les villageois qui n'y siègent pas restent chez eux : on ne les montre pas dans la salle
 					agents[aid]["absent"] = not ids.has(str(aid))
-				salon_ids = ids                      # les pions restent chez eux sur la carte ; la veillée a sa scène
+				veillees["valley"] = ids             # les pions restent chez eux sur la carte ; la veillée a sa scène
+				_show_veillee("valley")
 				set_salon(true)
 			else:
 				assembly_scope = "hamlet"
@@ -1306,6 +1353,17 @@ func on_event(ev: Dictionary) -> void:
 				var c: Vector2 = hamlet_pos.get(h, council_c)
 				if hamlet_fires.size() == 1:
 					glide_to_ground(c)
+				var hids: Array = []
+				for x in parts:
+					if agents.has(str(x)):
+						if str(agents[str(x)]["info"].get("role", "")) == "ancien":
+							hids.push_front(str(x))
+						else:
+							hids.append(str(x))
+				veillees[scope] = hids
+				_show_veillee()
+				if hamlet_fires.size() == 1:
+					set_salon(true)
 				for i in parts.size():
 					var ang := -PI / 2.0 + TAU * float(i) / float(max(parts.size(), 1))
 					_move(str(parts[i]), c + Vector2(cos(ang) * 0.08, sin(ang) * 0.09) / world_k)
@@ -1315,19 +1373,28 @@ func on_event(ev: Dictionary) -> void:
 				_banner("Pas d'accord ce soir", "Aucune règle n'a réuni la moitié des pêcheurs", Art.MUTED)
 			if scope2 == "valley":
 				assembly_scope = ""
-				salon_ids = []
+				veillees.erase("valley")
+				_show_veillee()
 				set_salon(false)
 			else:
 				hamlet_fires.erase(scope2.substr(7))
 				if hamlet_fires.is_empty():
 					assembly_scope = ""
-			badges.clear()
-			for id in agents:
-				agents[id]["absent"] = false
-				_move(id, agents[id]["home"])
-			bubbles.clear()
-			effects = effects.filter(func(e): return e["kind"] != "link" and e["kind"] != "wave")
-			banners = banners.filter(func(b): return not str(b["title"]).begins_with("Veillée"))
+			var leaving: Array = veillees.get(scope2, agents.keys()) if scope2 != "valley" else agents.keys()
+			if scope2 != "valley":
+				veillees.erase(scope2)
+				_show_veillee()
+				if veillees.is_empty():
+					set_salon(false)
+			for id in leaving:                    # seuls les participants de cette veillée rentrent et perdent leurs bulles
+				badges.erase(id)
+				bubbles.erase(id)
+				if agents.has(id):
+					agents[id]["absent"] = false
+					_move(id, agents[id]["home"])
+			if veillees.is_empty():
+				effects = effects.filter(func(e): return e["kind"] != "link" and e["kind"] != "wave")
+				banners = banners.filter(func(b): return not str(b["title"]).begins_with("Veillée"))
 		"utterance":
 			var sp: String = str(p.get("speaker", ""))
 			var to: String = str(p.get("to", "tous"))
