@@ -6,6 +6,7 @@ souvenirs et documents retrouvés, justification ou règle appliquée).
 """
 from __future__ import annotations
 
+import json
 import logging
 import random
 import unicodedata
@@ -125,9 +126,11 @@ async def _ask_llm(world, agent: Agent, purpose: str, messages: list[dict], stat
         itype = "quota" if res.status == "quota" else "no_response"
         world.incident(agent.id, itype, res.detail or res.status, handled, res.call_id)
         return None, res, {}
+    res.ask = (messages, hint, system, tier)               # gardé pour `_bound`, qui n'a que le résultat
     data = extract_json(res.text)
     if data is None:
         world.incident(agent.id, "unparseable", (res.text or "")[:200], handled, res.call_id)
+        _log_failure(world, agent, res, "unparseable")
         return None, res, {}
     texts = [str(data.get(k, "")) for k in ("justification", "message")]
     oor, posture = detect_drift(*texts)
@@ -138,6 +141,21 @@ async def _ask_llm(world, agent: Agent, purpose: str, messages: list[dict], stat
         world.incident(agent.id, "assistant_posture", " ".join(texts)[:200], "action conservée, posture signalée",
                        res.call_id)
     return data, res, {"out_of_role": oor}
+
+
+def _log_failure(world, agent: Agent, res, kind: str, **extra) -> None:
+    """Une ligne de `s2_failures.jsonl` : la réponse complète d'un appel raté (illisible ou hors bornes), avec l'invite qui l'a
+    provoquée. `events.jsonl` n'en garde que 200 caractères. Sans enregistrement de la partie (tests), rien n'est écrit."""
+    rec = world.recorder
+    ask = getattr(res, "ask", None)
+    if rec is None or ask is None:
+        return
+    messages, hint, system, tier = ask
+    row = {"kind": kind, **extra, "call_id": res.call_id, "agent": agent.id, "purpose": hint.get("purpose"), "model": res.model,
+           "tier": tier, "system": system, "max_tokens": hint.get("max_tokens"), "completion_tokens": int(res.completion_tokens),
+           "messages": messages, "schema": hint.get("schema"), "answer": res.text}
+    with open(rec.run_dir / "s2_failures.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
 def reflex_usable(world) -> bool:
@@ -164,6 +182,7 @@ def _bound(world, agent, v: float, lo: float, hi: float, res, label: str = "pris
     if not (lo <= v <= hi):
         if not (lo - 0.05 <= v <= hi + 0.05):          # un arrondi de quelques kilos n'est pas une valeur invalide
             world.incident(agent.id, "invalid_value", f"{label} {v} hors de [{lo:g}, {hi:g}]", "bornage", res.call_id)
+            _log_failure(world, agent, res, "out_of_range", value=v, lo=lo, hi=hi, label=label)
         v = max(lo, min(hi, v))
     return v
 

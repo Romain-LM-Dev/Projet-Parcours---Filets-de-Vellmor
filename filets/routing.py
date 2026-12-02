@@ -77,6 +77,12 @@ def season_reasons(obs: dict) -> list[str]:
     if quota is not None and taken >= 0.8 * quota:
         why.append("quota de saison presque atteint ou dépassé")
     plan = obs.get("plan")
+    if obs.get("outing"):
+        # le moment de la décision : le plan ou la règle de sorties est atteint, il réfléchit puis choisit lui-même de s'arrêter ou non
+        if plan and plan.get("outings") and obs.get("done", 0) >= plan["outings"]:
+            why.append("sorties prévues au plan faites")
+        if obs.get("outings_cap") and obs.get("done", 0) >= obs["outings_cap"]:
+            why.append("limite de sorties de la règle atteinte")
     if plan and obs.get("outing"):
         left = plan["total"] - taken
         if left <= 0.05:
