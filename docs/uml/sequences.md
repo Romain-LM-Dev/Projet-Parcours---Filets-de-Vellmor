@@ -249,7 +249,7 @@ Dans le code : `filets/scheduler.py` (`open_season`, `planned`, `go`, `play`, `r
 
 ### b2. Le choix système 1 ou système 2 et l'appel du modèle
 
-Deux décisions existent (`docs/peche.md`). Le plan de saison (`decide_plan`) est toujours une réflexion du grand modèle (système 2) ; un agent à règles applique la règle de son archétype. La décision de sortie (`decide_catch`, à l'ouverture puis à chaque retour) choisit quand, où, combien et courte ou longue : un agent à règles suit son plan (`outing_rule`), un agent à IA passe par `routing.choose_outing_system`, qui compare ce qu'il voit à sa décision précédente (`outing_reasons`). Rien de nouveau : réflexe (système 1, trois questions typées `quand`, `duree`, `prise`). Une raison nouvelle (météo, rumeur, règle, lac qui baisse, quota presque atteint, indice, plan rempli ou impossible) : grand modèle (système 2, schéma JSON imposé). Sans profil adaptatif tout est système 2. L'appel passe par `LLMRouter.complete`, qui choisit le client du niveau, puis par la file `ModelGate` (si le fournisseur est local) et le limiteur de débit, avant le POST vers Ollama.
+Deux décisions existent (`docs/peche.md`). Le plan de saison (`decide_plan`) est toujours une réflexion (système 2) du modèle de son niveau, grand ou petit ; un agent à règles applique la règle de son archétype. La décision de sortie (`decide_catch`, à l'ouverture puis à chaque retour) choisit quand, où, combien et courte ou longue : un agent à règles suit son plan (`outing_rule`), un agent à IA passe par `routing.choose_outing_system`, qui compare ce qu'il voit à sa décision précédente (`outing_reasons`). Rien de nouveau : réflexe (système 1, trois questions typées `quand`, `duree`, `prise`). Une raison nouvelle (météo, rumeur, règle, lac qui baisse, quota presque atteint, indice, plan rempli ou impossible) : grand modèle (système 2, schéma JSON imposé). Sans profil adaptatif tout est système 2. L'appel passe par `LLMRouter.complete`, qui choisit le client du niveau, puis par la file `ModelGate` (si le fournisseur est local) et le limiteur de débit, avant le POST vers Ollama.
 
 ```mermaid
 sequenceDiagram
@@ -336,7 +336,7 @@ sequenceDiagram
     participant G as Main main.gd
 
     Note over S,A: ouverture : Decision(decide_plan, planned) au jour de départ du pêcheur
-    A->>A: grand modèle (ou règle) : plan avec total, lac, lieu, déclaration prévue, première sortie
+    A->>A: réflexion du modèle de son niveau (ou règle) : plan avec total, lac, lieu, déclaration prévue, première sortie
     A->>EF: emit(decision, decision_type plan) en tampon (defer)
     A->>W: _note_observation(obs, dec), agent.prev = routing.snapshot(obs)
     A-->>S: Outcome(valeur, data next + declaration, décision)

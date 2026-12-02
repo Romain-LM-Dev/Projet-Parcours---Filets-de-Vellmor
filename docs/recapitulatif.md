@@ -709,8 +709,8 @@ Spécification : [peche.md](peche.md).
 1. **Ouverture.** `begin_season` (`world.py`) tire le climat (`Climate.begin` : saison de l'année, événement éventuel,
    météo de chaque jour), émet `season_start` (et `world_event`), prend l'instantané d'ouverture de chaque lac (`season_stock`) et
    applique les injections programmées (`scenario.scheduled_injections`).
-2. **Plan.** À son jour de départ, chaque pêcheur décide son **plan de saison** (`decide_plan`, décision `plan`, toujours le
-   grand modèle ; une règle pour un agent à règles) : total visé, lac, lieu, déclaration prévue, première sortie.
+2. **Plan.** À son jour de départ, chaque pêcheur décide son **plan de saison** (`decide_plan`, décision `plan`, toujours une
+   réflexion, système 2, avec le modèle de son niveau, grand ou petit ; une règle pour un agent à règles) : total visé, lac, lieu, déclaration prévue, première sortie.
    `SeasonScheduler.planned` l'enregistre (`note_plan`), ouvre sa pêche (`open_trip`, qui crée un `Trip`) et place sa première sortie.
 3. **Une sortie.** `World.start_outing` la place dans le temps : délai décidé (`quand`), durée courte (3 h) ou longue (7 h) de
    pêche, route vers un autre lac ajoutée à l'aller et au retour, pas de pêche de 21 h à 5 h (`fishing_start`), rien après

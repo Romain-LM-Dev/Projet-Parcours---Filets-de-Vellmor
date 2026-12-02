@@ -26,7 +26,7 @@ n'engage pas le moteur, il guide les décisions suivantes et figure dans la mém
 Chaque décision reçoit tout le contexte : sa mémoire et le RAG, ce qu'il voit du lac, la météo du jour, ce qu'il a déjà pris
 cette saison, son plan, les règles qui le visent (quota de saison, réserves, repos, sorties, bateau), les rumeurs, ses dettes.
 
-**Qui décide (routage système 1 / système 2).** Le plan de saison est toujours une réflexion du grand modèle. Une décision de
+**Qui décide (routage système 1 / système 2).** Le plan de saison est toujours une réflexion (système 2), avec le modèle du niveau du pêcheur (grand ou petit selon son expérience). Une décision de
 sortie est confiée au réflexe (tev1) quand rien n'a changé depuis sa décision précédente ; elle revient au grand modèle dès
 qu'une raison de réfléchir apparaît : un temps qui change de catégorie (tempête, calme), une rumeur ou un événement nouveau, une
 règle nouvelle, le lac qui baisse nettement, un quota de saison presque atteint ou dépassé, une accusation ou un indice contre
@@ -78,7 +78,7 @@ Ce que la spécification laissait ouvert, tel que le moteur le fait.
   `hold_fraction`, dans `World.trip_left`), et la marge laisse une bonne journée rapporter plus que la moyenne. Plafonds de la prise d'une
   sortie : sa cible × rendement × coin, la cale, ce qui reste de la part du lac (le moindre de `hold_of` sur l'instantané d'ouverture et de
   `boat_cap`, moins ce qu'il a pris), et le poisson de la parcelle.
-- **Le plan et la première sortie** : le plan est une décision `decision_type: "plan"` (toujours le grand modèle ; une règle pour un agent à
+- **Le plan et la première sortie** : le plan est une décision `decision_type: "plan"` (toujours une réflexion, système 2, du modèle de son niveau ; une règle pour un agent à
   règles), à l'horizon du jour de départ du pêcheur. Il porte aussi la première sortie : « quand » (`premiere_sortie`), la cible
   (`prise_saison` ÷ le nombre de sorties prévu), le lac et le lieu, une sortie longue. Il n'y a donc pas de seconde décision à l'ouverture. Les
   décisions suivantes sont `decision_type: "catch"`, une par retour, et lisent le plan (`agent.plans`, son résumé dans le contexte et la

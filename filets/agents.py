@@ -170,7 +170,7 @@ def _bound(world, agent, v: float, lo: float, hi: float, res, label: str = "pris
 
 async def decide_plan(world, agent: Agent, horizon: float) -> Outcome:
     """Le plan de la saison, à l'ouverture de la pêche (docs/peche.md) : combien il compte prendre en tout, où, ce qu'il compte
-    déclarer, et sa première sortie (quand). Toujours une réflexion du grand modèle ; un agent à règles suit la règle de son archétype.
+    déclarer, et sa première sortie (quand). Toujours une réflexion (système 2) du modèle de son niveau, grand ou petit ; un agent à règles suit la règle de son archétype.
     Le plan n'engage pas le moteur : il guide les décisions de sortie suivantes (`agent.plans`, la mémoire)."""
     obs, state, retrieved, used = await world.observe(agent, horizon, "catch")
     p, season = agent.profile, world.clock.season_of(horizon)

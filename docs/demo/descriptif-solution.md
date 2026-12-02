@@ -185,7 +185,7 @@ Toute décision qui retombe sur la règle de repli est marquée `fallback`. Rien
 
 ## 6. Une saison de pêche
 
-1. **Le plan.** À l'ouverture, chaque pêcheur fait son plan de saison (toujours le grand modèle pour une IA, la règle de l'archétype sinon) : ce qu'il compte prendre, où, ce qu'il compte déclarer, sa première sortie.
+1. **Le plan.** À l'ouverture, chaque pêcheur fait son plan de saison (pour une IA, toujours une réflexion, avec le modèle de son niveau : grand ou petit selon son expérience ; la règle de l'archétype sinon) : ce qu'il compte prendre, où, ce qu'il compte déclarer, sa première sortie.
 2. **Les sorties.** À l'ouverture puis à chaque retour, il décide la prochaine : quand (« dans 3 heures », « demain à l'aube », « plus cette saison »), où (sa rive, le large, la rive d'un autre village, un autre lac), combien, et courte (3 h de pêche) ou longue (7 h). On ne pêche pas de 21 h à 5 h ; plusieurs sorties le même jour sont possibles ; aucune ne commence après la fermeture (J20).
 3. **La physique.** Une sortie rapporte selon le temps du jour, la chance, la saison de l'année, l'événement en cours, l'expérience du pêcheur (±0,5 % par année d'écart à 15 ans) et la difficulté d'un lac bas (sous 30 % de la capacité). Elle ne dépasse pas la cale de son bateau. Le poisson sort du lac au retour.
 4. **La déclaration.** À chaque retour, le pêcheur déclare la sortie à l'ancien : il peut dire vrai ou cacher une part, sortie par sortie. Seuls lui et le joueur connaissent la vraie prise. Une IA décide de sa déclaration en même temps que sa sortie suivante ; les agents à règles suivent leur caractère (le taiseux et le nouveau venu cachent parfois une part ; la famille ancienne et le beau parleur disent vrai).
