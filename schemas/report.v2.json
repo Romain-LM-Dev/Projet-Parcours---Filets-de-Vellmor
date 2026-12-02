@@ -13,9 +13,6 @@
     "landed": {
       "type": "number"
     },
-    "catch_event_id": {
-      "type": "string"
-    },
     "outing_event_id": {
       "type": "string"
     },

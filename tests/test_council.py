@@ -5,8 +5,7 @@
   à règles), jamais par un seuil du moteur : le moteur ne fait que compter.
 * La patrouille du lac remplace le radar : le conseil la vote s'il juge qu'il faut démasquer des fraudes ; l'ancien décide de sa
   route de la saison ; elle coûte à chaque pêcheur.
-* Synchrone : on parle à tour de rôle et chacun entend les précédents (dialogues dépendants). Asynchrone : chacun s'exprime de son
-  côté, sans rien entendre des autres, puis tous votent (dialogues indépendants).
+* On parle à tour de rôle et chacun entend les précédents (dialogues dépendants), puis tous votent.
 """
 from __future__ import annotations
 
@@ -296,7 +295,7 @@ def test_two_village_evenings_run_side_by_side(tmp_path):
     assert len({round(t, 3) for t in starts}) == 1 or max(starts) - min(starts) < 20 / 1440      # chaque village a sa propre salle, qui s'ouvre à la même heure
 
 
-def test_synchronous_speakers_are_told_what_was_said_to_them(tmp_path):
+def test_speakers_are_told_what_was_said_to_them(tmp_path):
     """Les échanges sont liés : celui à qui l'on s'adresse le voit, à part, dans l'invite de sa réplique suivante."""
     rec = Recorder(speech={"destinataire": "F02"})
     fake_game(tmp_path, "adresse", rec, population=THREE_VILLAGES, seasons=1, scenario__council="all")

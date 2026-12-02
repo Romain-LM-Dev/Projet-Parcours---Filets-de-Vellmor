@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from jsonschema import Draft202012Validator
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 NUM = {"type": "number"}
 NUM_OR_NULL = {"type": ["number", "null"]}
@@ -52,7 +52,7 @@ ENVELOPE = obj(
 
 PAYLOADS: dict[str, dict] = {
     "run_start": obj({
-        "mode": {"enum": ["unique", "sync", "async"]}, "seed": INT, "seasons": INT,
+        "seed": INT, "seasons": INT,
         "lake": obj({"capacity": NUM, "stock": NUM, "growth_rate": NUM, "collapse_ratio": NUM,
                      "sustainable_yield": NUM}),
         "agents": {"type": "array", "items": {"type": "object"}},
@@ -66,7 +66,7 @@ PAYLOADS: dict[str, dict] = {
     "lake_cells": obj({"lakes": {"type": "object"}}),
     "run_end": obj({"reason": STR, "seasons_completed": INT}),
     # `conditions` : la saison de l'année, ses facteurs (pêche, repeuplement) et les événements en cours (voir `climate.py`)
-    "season_start": obj({"stock": NUM}, {"mode": {"enum": ["unique", "sync", "async"]}, "conditions": {"type": "object"},
+    "season_start": obj({"stock": NUM}, {"conditions": {"type": "object"},
                                         "lakes": {"type": "object"}}),      # (plusieurs lacs) le stock de chacun
     "phase": obj({"name": {"enum": ["fishing", "assembly", "regrowth"]}, "state": {"enum": ["open", "close"]}}),
     "decision": obj(
@@ -105,9 +105,9 @@ PAYLOADS: dict[str, dict] = {
                   "spot": NUM}),       # ce que ce coin a rendu : sa chance, et le poisson qu'y ont laissé les autres barques
     # ce que le pêcheur déclare à l'ancien en rentrant : les autres ne connaissent que `declared` ; la vraie prise (`landed`)
     # n'est connue que de lui et du joueur
-    # (une par sortie : `outing_event_id`, `day` ; les anciens journaux : `catch_event_id`, une par saison)
+    # (une par sortie : `outing_event_id`, `day` )
     "report": obj({"agent": STR, "hamlet": STR, "declared": NUM, "landed": NUM},
-                  {"catch_event_id": STR, "outing_event_id": STR, "day": NUM}),
+                  {"outing_event_id": STR, "day": NUM}),
     # un indice sur la prise de `subject` : relevé de la patrouille, barque vue rentrer (estimation de sa charge), barque d'un interdit vue
     # partant, train de vie ; `public` : dit devant tous à la veillée (sinon, gardé par celui qui l'a vu)
     "clue": obj({"kind": {"enum": ["patrouille", "temoin", "depart", "train_de_vie"]}, "observer": STR_OR_NULL, "subject": STR,
@@ -156,10 +156,9 @@ PAYLOADS: dict[str, dict] = {
                        # celui qui change
                        {"delta": NUM, "lakes": {"type": "object"}, "lake": STR}),
     "lake_collapsed": obj({"stock": NUM, "capacity": NUM}, {"lake": STR}),
-    # `delegates` : au conseil de la vallée, l'élu de chaque village ; `mode` : sync (on s'entend, à tour de rôle) ou async
-    # (chacun s'exprime de son côté)
+    # `delegates` : au conseil de la vallée, l'élu de chaque village
     "assembly_start": obj({"scope": STR, "participants": IDS},
-                          {"mode": {"enum": ["unique", "sync", "async"]}, "delegates": {"type": "object"}}),
+                          {"delegates": {"type": "object"}}),
     "assembly_end": obj({"scope": STR, "adopted_proposal": STR_OR_NULL, "utterances": INT}),
     "utterance": obj({"speaker": STR, "to": STR, "text": STR, "scope": STR, "round": INT,
                       "info_horizon": NUM, "heard": IDS, "decision_event_id": STR}),
@@ -193,7 +192,7 @@ PAYLOADS: dict[str, dict] = {
                       {"declared": {"type": "object"}, "reputation": {"type": "object"}, "lakes": {"type": "object"}}),
     "incident": obj({"agent": STR, "incident_type": {"enum": [
         "out_of_role", "unparseable", "no_response", "quota", "invalid_value", "assistant_posture",
-        "missed_window", "schema_violation", "temporal_violation"]}, "detail": STR, "handled_by": STR},
+        "schema_violation", "temporal_violation"]}, "detail": STR, "handled_by": STR},
         {"llm_call_id": STR_OR_NULL}),
     "llm_call": obj({"call_id": STR, "agent": STR, "purpose": STR, "provider": STR, "model": STR, "tier": STR,
                      "prompt_tokens": INT, "completion_tokens": INT, "latency_s": NUM,
@@ -201,8 +200,8 @@ PAYLOADS: dict[str, dict] = {
         {"retries": INT, "system": {"enum": ["S1", "S2"]}}),
     "injection": obj({"injection_type": STR, "params": {"type": "object"}, "source": STR}),
     # le récit de la saison par le narrateur externe, pour le joueur : rédigé par son IA (« narrateur ») ou tiré des faits
-    # (« faits ») ; « ancien » : les anciens journaux, où l'ancien racontait
-    "narration": obj({"season": INT, "text": STR, "source": {"enum": ["narrateur", "ancien", "faits"]}, "facts": IDS},
+    # (« faits »)
+    "narration": obj({"season": INT, "text": STR, "source": {"enum": ["narrateur", "faits"]}, "facts": IDS},
                      {"llm_call_id": STR_OR_NULL}),
     "indicator": obj({"trigger": STR, "values": {"type": "object"}, "source_event_ids": IDS,
                       "lag_s": NUM, "computed_at": NUM}),
@@ -212,7 +211,7 @@ COMMAND_TYPES = [
     # injections dans la partie en cours
     "drought", "set_communication", "set_visibility", "announcement",
     # pilotage de la partie en cours
-    "pause", "resume", "set_speed", "set_mode", "stop",
+    "pause", "resume", "set_speed", "stop",
     # salon : lancer une partie configurée dans le menu, ou y revenir ; faire générer une vallée (villages, pêcheurs, bateaux)
     "start_game", "new_game", "generate_world",
 ]
@@ -223,15 +222,14 @@ COMMAND = obj({"type": {"enum": COMMAND_TYPES}},
 # affiche dans sa barre de pilotage, et ce qui lui dit si elle doit montrer le menu de démarrage.
 STATUS = obj(
     {"state": {"enum": ["idle", "starting", "running", "paused", "ended"]}, "engine_id": STR, "wall_clock": STR},
-    {"run_id": STR_OR_NULL, "mode": {"enum": ["unique", "sync", "async", None]}, "pending_mode": {"enum": ["sync", "async", None]},
-     "thinking": IDS,       # les agents dont une décision est en cours (qui réfléchit en ce moment)
+    {"run_id": STR_OR_NULL, "thinking": IDS,       # les agents dont une décision est en cours (qui réfléchit en ce moment)
      "speed": NUM, "fast": BOOL, "paused": BOOL, "season": INT, "seasons": INT, "sim_label": STR,
      "end_reason": STR_OR_NULL, "error": STR_OR_NULL,
      "controls": BOOL,      # l'interface peut piloter la partie (faux en rejeu)
      "lobby": BOOL,         # un salon (`serve`) peut lancer la partie suivante
      "detail": STR_OR_NULL, # ce que fait le moteur pendant la préparation (« Chargement du modèle… »)
      "ai": IDS,             # fournisseurs d'IA utilisés par les pêcheurs ([] : aucun ; ["scripted"] : faux LLM)
-     # vitesse au-delà de laquelle ce moteur d'IA rate sa fenêtre en asynchrone (null : inconnue) ; l'interface la propose
+     # vitesse d'affichage conseillée pour ce moteur d'IA (null : inconnue) ; l'interface la propose
      "advised_speed": NUM_OR_NULL,
      "catalog": {"type": "object"}},   # options du menu de CE moteur ; le pont le relaie à part (topic `catalog`)
 )

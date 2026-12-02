@@ -7,8 +7,8 @@ veillée, interventions, stockage, rejeu). Il s'adresse à un enseignant, à un 
 * **Source de vérité** : le code (`filets/`, `godot/`, `config/`, `docker-compose.yml`, `start.ps1`). Les autres documents
   de `docs/` sont cités pour le détail ; quand l'un d'eux contredit le code, c'est le code qui fait foi.
 * **État décrit** : le dépôt tel qu'il était le 2026-12-02. Aucune mesure de performance n'est reprise ici.
-* **Un seul mode de temps** : un ordonnanceur à événements (voir [temps.md](temps.md)). Les anciens modes synchrone et
-  asynchrone n'existent plus ; `time.mode` et la commande `set_mode` sont acceptés et ignorés.
+* **Un seul mode de temps** : un ordonnanceur à événements (voir [temps.md](temps.md)). Les modes synchrone et
+  asynchrone ont disparu ; `time.mode` et la commande `set_mode` n'existent plus.
 
 | Partie | Contenu |
 |---|---|
@@ -93,7 +93,7 @@ Racine du dépôt :
 | `filets/services/` | les trois services de la chaîne Kafka et leur socle `_common.py` |
 | `godot/` | l'interface : `project.godot` (Godot 4.7), `main.tscn`, `scripts/`, `shaders/`, `fonts/`, `tests/` (scripts de test Godot) |
 | `config/` | `default.yaml` et ses préréglages (§ A3) |
-| `schemas/` | un schéma JSON par nature d'événement (`*.v1.json`), plus `envelope`, `command` et `status` : exportés par `python -m filets schemas` |
+| `schemas/` | un schéma JSON par nature d'événement (`*.v2.json`), plus `envelope`, `command` et `status` : exportés par `python -m filets schemas` |
 | `corpus/` | documents fictifs de la vallée (récits, comptes des marchés, coutumes) : la base du RAG |
 | `analysis/` | requêtes d'analyse : `queries.sql` (SQLite), `queries_pg.sql` (PostgreSQL) |
 | `tests/` | tests `pytest` (`helpers.py` : configuration rapide et lancement d'une partie) |
@@ -171,9 +171,8 @@ Tout ce qui varie d'une partie à l'autre se règle dans la configuration, jamai
 Ce que `normalize` fait : tire la vallée de la graine si `population.random` est vrai (`apply_random_valley`) ; remplace la
 génération par la liste `population.custom` si elle existe (`validate_custom`, puis `fishers` et `rule_fraction` déduits de la
 liste) ; calcule `lake.capacity_resolved` ; contrôle les bornes (villages de 1 à 8, lacs de 1 à 4, patrouilles de 0 à 4,
-`economy.hold_fraction`, `travel_days`, `travel_cost`, `scenario.communication`, `scenario.council`) ; ignore `time.mode`
-avec un avertissement, supprime les clés des anciens modes de temps et renomme
-`async_offset_days` en `departure_spread_days`.
+`economy.hold_fraction`, `travel_days`, `travel_cost`, `scenario.communication`, `scenario.council`) ; le décalage des départs se lit dans `time.departure_spread_days`
+(voir la liste des clés retirées dans [temps.md](temps.md)).
 
 **Préréglages** (`config/`) :
 
@@ -297,7 +296,7 @@ Implémentée dans `cli.py` (`main`).
 | `retrieval RUN_ID` | `retrieval_sample` | échantillon de décisions à annoter, puis précision de la récupération par source | `--sample` |
 | `bench-reflexe RUN_ID` | `bench.run` | rejoue les appels du système 1 sur `tev1` et sur le grand modèle (vrais modèles) | `--limit`, `--port` |
 
-`--mode sync|async` est encore accepté par `serve`, `run` et `batch` ; il n'a aucun effet.
+`serve`, `run` et `batch` n'ont plus d'option `--mode` ; `batch` accepte `--bus local|kafka` (avec `kafka`, il attend le `run_end` du service d'indicateurs).
 
 ## A5. Le cycle de vie d'une partie
 
@@ -334,7 +333,7 @@ flowchart TD
    passent par le petit modèle), chargement de chaque modèle en mémoire (`/api/generate` ou une question `/v1/systemone`),
    puis `check_storage` (PostgreSQL, modèle de plongement, stockage objet). Une erreur laisse le salon ouvert avec un message
    (`error`). Pendant cette préparation l'état est republié toutes les 1,5 s avec un `detail`.
-3. **Création du monde.** `unique_run_id` donne `<AAAAMMJJ-HHMMSS>-unique-n<pêcheurs>-s<graine>`. `World.__init__` (`world.py`) crée
+3. **Création du monde.** `unique_run_id` donne `<AAAAMMJJ-HHMMSS>-n<pêcheurs>-s<graine>` (`batch` ajoute `-<config>` à la fin). `World.__init__` (`world.py`) crée
    `runs/<id>/`, écrit `config.json`, ouvre le journal (`Recorder`), construit la population (`build_population`), les lacs
    (`resolve_lakes`, `lake_parcels`), les villages, les bateaux, le moteur de récupération (BM25 ou pgvector) et le routeur
    d'IA (`LLMRouter`). Le salon règle la vitesse demandée puis appelle `World.run`.
@@ -383,7 +382,7 @@ Les types de commande sont dans `schemas.COMMAND_TYPES` :
 | Famille | Types | Reçues par |
 |---|---|---|
 | Interventions dans la partie | `drought`, `set_communication`, `set_visibility`, `announcement` | `World.handle_command` |
-| Pilotage de la partie | `pause`, `resume`, `set_speed`, `stop`, `set_mode` (sans effet) | `World._control_command` |
+| Pilotage de la partie | `pause`, `resume`, `set_speed`, `stop` | `World._control_command` |
 | Salon | `start_game`, `new_game`, `generate_world` | `Engine.serve` (sans objet pendant une partie) |
 
 1. **Émission.** Godot envoie du JSON par `ws_client.gd` (`send`) ; un script peut faire `POST /api/commands`. La route REST

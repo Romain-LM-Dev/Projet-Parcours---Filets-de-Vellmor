@@ -4,13 +4,6 @@
     "stock": {
       "type": "number"
     },
-    "mode": {
-      "enum": [
-        "unique",
-        "sync",
-        "async"
-      ]
-    },
     "conditions": {
       "type": "object"
     },

@@ -26,7 +26,7 @@ from typing import Callable
 import httpx
 
 from .bus import LocalBus
-from .catalog import (COMMUNICATIONS, COUNCILS, FLEETS, LIMITS, LLM_OPTIONS, MODES, REFLECTIONS, SPEEDS, build_catalog,
+from .catalog import (COMMUNICATIONS, COUNCILS, FLEETS, LIMITS, LLM_OPTIONS, REFLECTIONS, SPEEDS, build_catalog,
                       generate_world)
 from .config import deep_merge, load_config, normalize
 from .console import console_printer, print_summary
@@ -46,8 +46,6 @@ def validate_request(req: dict) -> list[str]:
     if not isinstance(req, dict):
         return ["demande de partie invalide"]
     errs = []
-    if "mode" in req and req["mode"] not in [m["id"] for m in MODES]:     # facultatif : un seul mode de temps (docs/temps.md)
-        errs.append("mode inconnu : il n'y a plus qu'un mode de temps (« unique »)")
     lo, hi = LIMITS["seasons"]
     if not isinstance(req.get("seasons"), int) or isinstance(req.get("seasons"), bool) or not lo <= req["seasons"] <= hi:
         errs.append(f"le nombre de saisons doit être un entier entre {lo} et {hi}")
@@ -159,7 +157,6 @@ def build_game_config(base_cfg: dict, req: dict) -> dict:
     llm = next(o for o in LLM_OPTIONS if o["id"] == req.get("llm", "scripted"))
     over: dict = {
         "run": {"seasons": req["seasons"], "seed": req["seed"], "label": f"menu-{llm['id']}"},
-        # (le choix synchrone / asynchrone du menu n'a plus d'effet : un seul mode de temps, docs/temps.md)
         "scenario": {"communication": req["communication"], "catches_visible": req["catches_visible"],
                      "council": req.get("council", base_cfg["scenario"].get("council", "delegates")),
                      "patrol": {"enabled": patrols > 0, "count": patrols},

@@ -10,7 +10,6 @@
     python -m filets query    [fichier.sql] [--db …|--pg]          (requêtes d'analyse sur l'historique)
     python -m filets retrieval RUN_ID [--sample N]                (qualité de la récupération de contexte)
     python -m filets bench-reflexe RUN_ID [--limit N]             (banc du modèle de décision tev1)
-`--mode` est encore accepté et ignoré : un seul mode de temps (docs/temps.md).
 """
 from __future__ import annotations
 
@@ -44,8 +43,6 @@ def build_cfg(args) -> dict:
         set_dotted(over, "population.fishers", args.agents)
     if getattr(args, "villages", None):
         set_dotted(over, "population.villages", args.villages)
-    if getattr(args, "mode", None):
-        set_dotted(over, "time.mode", args.mode)
     if getattr(args, "seasons", None):
         set_dotted(over, "run.seasons", args.seasons)
     if getattr(args, "seed", None) is not None:
@@ -64,7 +61,7 @@ def build_cfg(args) -> dict:
 
 def new_run_id(cfg: dict) -> str:
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-    return f"{stamp}-unique-n{cfg['population']['fishers']}-s{cfg['run']['seed']}"
+    return f"{stamp}-n{cfg['population']['fishers']}-s{cfg['run']['seed']}"
 
 
 def make_api(cfg: dict, port: int, on_command, catalog: dict | None):
@@ -88,10 +85,10 @@ def unique_run_id(cfg: dict) -> str:
 
 
 async def run_once(cfg: dict, ws: bool = False, ws_port: int = 8765, linger: bool = False,
-                   run_id: str | None = None, quiet: bool = False) -> str:
+                   run_id: str | None = None, quiet: bool = False, commands: bool = True) -> str:
     from .world import World
 
-    bus = make_bus(cfg)
+    bus = make_bus(cfg, consume_commands=commands)
     run_id = run_id or unique_run_id(cfg)
     local = isinstance(bus, LocalBus)
     bridge = None
@@ -238,7 +235,7 @@ def verify(run_id: str, cfg: dict) -> bool:
 
 
 # ------------------------------------------------------------------ runs répétés
-def batch(configs: list[str], runs: int, base_args, db_path: str | None) -> None:
+def batch(configs: list[str], runs: int, base_args, db_path: str | None, bus: str = "local") -> None:
     rows = []
     for cpath in configs:
         for k in range(runs):
@@ -246,11 +243,19 @@ def batch(configs: list[str], runs: int, base_args, db_path: str | None) -> None
             cfg = build_cfg(args)
             cfg["run"]["seed"] = int(cfg["run"]["seed"]) + k
             cfg["time"]["fast"] = True
-            cfg["bus"]["kind"] = "local"
-            rid = asyncio.run(run_once(cfg, quiet=True, run_id=new_run_id(cfg) + f"-{Path(cpath).stem}"))
+            cfg["bus"]["kind"] = bus
+            rid = asyncio.run(run_once(cfg, quiet=True, run_id=new_run_id(cfg) + f"-{Path(cpath).stem}", commands=False))
             summ = json.loads((ROOT / cfg["output"]["runs_dir"] / rid / "summary.json").read_text())
-            last = [json.loads(x) for x in (ROOT / cfg["output"]["runs_dir"] / rid / "indicators.jsonl")
-                    .read_text(encoding="utf-8").splitlines()]
+            ind = ROOT / cfg["output"]["runs_dir"] / rid / "indicators.jsonl"
+            if bus == "kafka":
+                # avec Kafka, les indicateurs viennent du service dédié, un peu après la fin du run
+                for _ in range(600):
+                    if ind.exists() and '"trigger": "run_end"' in ind.read_text(encoding="utf-8"):
+                        break
+                    time.sleep(0.5)
+                else:
+                    sys.exit(f"pas d'indicateurs pour {rid} : lance le service (python -m filets.services.indicators)")
+            last = [json.loads(x) for x in ind.read_text(encoding="utf-8").splitlines()]
             seas = [x["payload"]["values"] for x in last if x["payload"]["trigger"] == "season_end"]
             mean_norm = statistics.mean(v["norm_index"] for v in seas) if seas else 0.0
             rows.append({"config": Path(cpath).stem, "run": rid, "final_stock_ratio": summ["final_stock"] / summ["capacity"],
@@ -380,7 +385,6 @@ def main(argv=None):
     common(sv)
     sv.add_argument("--agents", type=int, help="nombre de pêcheurs de la composition de base proposée par le menu")
     sv.add_argument("--villages", type=int, help="nombre de villages de la composition de base proposée par le menu")
-    sv.add_argument("--mode", choices=["sync", "async"], help="mode proposé par défaut dans le menu")
     sv.add_argument("--seasons", type=int, help="nombre de saisons proposé par défaut dans le menu")
     sv.add_argument("--seed", type=int)
     sv.add_argument("--fast", action="store_true")
@@ -394,7 +398,6 @@ def main(argv=None):
     common(r)
     r.add_argument("--agents", type=int)
     r.add_argument("--villages", type=int, help="nombre de villages autour du lac (génération de la vallée)")
-    r.add_argument("--mode", choices=["sync", "async"])
     r.add_argument("--seasons", type=int)
     r.add_argument("--seed", type=int)
     r.add_argument("--fast", action="store_true")
@@ -420,9 +423,10 @@ def main(argv=None):
     b.add_argument("--runs", type=int, default=5)
     b.add_argument("--set", action="append")
     b.add_argument("--agents", type=int)
-    b.add_argument("--mode", choices=["sync", "async"])
     b.add_argument("--seasons", type=int)
     b.add_argument("--db", default="data/history.db")
+    b.add_argument("--bus", choices=["local", "kafka"], default="local",
+                   help="kafka : chaque run publie dans Kafka (services indicators et store lancés à côté)")
 
     ing = sub.add_parser("ingest")
     ing.add_argument("run_ids", nargs="*")
@@ -481,9 +485,9 @@ def main(argv=None):
         sys.exit(0 if verify(args.run_id, build_cfg(args)) else 1)
     elif args.cmd == "batch":
         args.config_list = args.config
-        base = argparse.Namespace(set=args.set, agents=args.agents, mode=args.mode, seasons=args.seasons,
+        base = argparse.Namespace(set=args.set, agents=args.agents, seasons=args.seasons,
                                   seed=None, bus=None, fast=True, config=None)
-        batch(args.config, args.runs, base, args.db)
+        batch(args.config, args.runs, base, args.db, args.bus)
     elif args.cmd == "ingest":
         runs_dir = ROOT / "runs"
         ids = args.run_ids or sorted(p.name for p in runs_dir.iterdir() if (p / "events.jsonl").exists())

@@ -3,13 +3,13 @@
 ;
 
 -- 1. Comparaison des configurations à la dernière saison : stock, indice de norme, coût
-SELECT label, mode, COUNT(*) AS runs,
+SELECT label, COUNT(*) AS runs,
        ROUND(AVG(stock_ratio), 3) AS stock_moyen,
        ROUND(AVG(norm_index), 3)  AS norme_moyenne,
        ROUND(AVG(llm_calls), 0)   AS appels_llm
 FROM v_season_indicators v
 WHERE season = (SELECT MAX(season) FROM v_season_indicators w WHERE w.run_id = v.run_id)
-GROUP BY label, mode ORDER BY label, mode;
+GROUP BY label ORDER BY label;
 
 -- 2. Trajectoire du stock saison par saison, par configuration (pour les courbes du rapport)
 SELECT label, season, ROUND(AVG(stock_ratio), 3) AS stock, ROUND(AVG(norm_index), 3) AS norme,

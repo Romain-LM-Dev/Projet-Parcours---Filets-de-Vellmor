@@ -77,7 +77,7 @@ def population(*tiers):
 
 
 def request(*tiers, llm="ollama", elder="rule"):
-    return {"mode": "sync", "seasons": 1, "seed": 1, "communication": "valley", "catches_visible": True, "llm": llm,
+    return {"seasons": 1, "seed": 1, "communication": "valley", "catches_visible": True, "llm": llm,
             "speed": 1.0, "population": {"elder": True, "elder_kind": elder, "fishers": population(*tiers)}}
 
 

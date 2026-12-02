@@ -36,8 +36,8 @@ Une simulation à événements discrets.
 
 1. **Avant la saison** (inchangé, en parallèle) : débrief des absents, élection par village, route de chaque patrouille.
 2. **Ouverture** (jour `fishing_open_day`) : climat, événements, instantané d'ouverture de chaque lac.
-3. **Départs** : chaque pêcheur a un jour de départ tiré de la graine dans `departure_spread_days` (ancien
-   `async_offset_days`, défaut [0, 4]). Son plan de saison (grand modèle) a pour horizon son jour de départ ; il porte aussi sa
+3. **Départs** : chaque pêcheur a un jour de départ tiré de la graine dans `departure_spread_days` (défaut
+   [0, 4]). Son plan de saison (grand modèle) a pour horizon son jour de départ ; il porte aussi sa
    première sortie.
 4. **Sorties** : le pêcheur décide chacune, à l'ouverture puis à chaque retour : quand (un délai en heures, « demain à l'aube »,
    « plus cette saison »), où (lac, zone), combien, courte (3 h) ou longue (7 h) ; `economy.outings` n'est plus qu'un nombre par défaut
@@ -66,12 +66,15 @@ Une simulation à événements discrets.
   les répliques qui ne se répondent pas ne s'attendent pas.
 - Au plus `assembly_rounds` répliques par participant. Ensuite, les bulletins (en parallèle), puis le vote de clôture.
 
-## Ce qui disparaît, ce qui reste compatible
+## Ce qui a disparu
 
-- Disparaissent : `SyncRunner`, `AsyncRunner`, `Assembly.independent`, `ballot_lead_days`, `wait_for_ai`, les fenêtres ratées
-  dues à une IA lente (l'incident `missed_window` reste dans le schéma pour les anciens journaux).
-- `time.mode` et la commande `set_mode` sont acceptés et ignorés (un avertissement dans le journal du moteur) ; `run_start.mode`
-  vaut `"unique"` (le schéma l'accepte en plus de `sync`/`async` pour les anciens journaux).
+- `SyncRunner`, `AsyncRunner`, `Assembly.independent`, les fenêtres ratées dues à une IA lente (incident `missed_window`).
+- L'option `--mode` de `serve`, `run` et `batch` ; la commande `set_mode` ; le champ `mode` de `run_start`, `season_start` et
+  `assembly_start` ; `mode` et `pending_mode` dans l'état du moteur (`status`) ; la colonne `mode` de la table `runs` et des vues
+  (dont `v_season_indicators`).
+- Les clés `time.mode`, `time.wait_for_ai`, `time.ballot_lead_days` et `time.assembly_turn_gap_days` ; l'ancien nom
+  `async_offset_days` (aujourd'hui `time.departure_spread_days`).
+- Le champ `catch_event_id` de `report` ; la source « ancien » de `narration`.
 - L'interface retire le choix Synchrone / Asynchrone et montre plutôt qui réfléchit en ce moment.
 
 ## Choix faits là où la spécification laissait une marge

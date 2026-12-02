@@ -179,7 +179,7 @@ def test_an_unknown_lake_in_the_answer_means_his_own(tmp_path):
     assert {e["payload"]["lake"] for e in kinds(events, "catch") if e["payload"]["agent"] == "F01"} == {"Vellmor"}
 
 
-def test_a_sync_game_counts_the_ration_lake_by_lake_where_each_boat_fished(tmp_path):
+def test_a_game_counts_the_ration_lake_by_lake_where_each_boat_fished(tmp_path):
     rec = Recorder(prise=7.0, lake="Lac d'Orsane")
     world, events, _ = fake_game(tmp_path, "ia-ration", rec, population=POP, seasons=1, lake__lakes=LAKES)
     landed = sum(e["payload"]["landed"] for e in kinds(events, "catch"))

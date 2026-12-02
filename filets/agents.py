@@ -28,7 +28,7 @@ class Agent:
     memory: MemoryStore
     rng: random.Random
     wealth: float
-    offset_days: float = 0.0                       # rythme propre en mode asynchrone
+    offset_days: float = 0.0                       # son jour de départ (jours après l'ouverture de la pêche)
     catches: dict[int, float] = field(default_factory=dict)
     last_decision: dict | None = None
     # ce que l'agent a constaté du lac, dans l'ordre : {season, phase, label, t, est, event_id}. C'est SON estimation (à l'œil,

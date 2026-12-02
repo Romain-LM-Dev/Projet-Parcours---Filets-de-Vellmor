@@ -62,7 +62,6 @@ def test_a_slow_ai_loses_no_outing_and_does_not_change_the_world(tmp_path, monke
     _, fast = play(tmp_path, "vite", seasons=1)
     slow_provider(monkeypatch, 0.05)
     world, slow = play(tmp_path, "lent", seasons=1)
-    assert not [e for e in slow if e["type"] == "incident" and e["payload"]["incident_type"] == "missed_window"]
     assert len(kinds(slow, "catch")) == len(world.fishers) == len(kinds(fast, "catch"))
     assert outcome(slow) == outcome(fast)
 

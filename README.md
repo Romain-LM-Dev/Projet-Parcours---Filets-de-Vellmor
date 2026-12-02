@@ -162,11 +162,11 @@ Schémas et doc : [architecture § 1](docs/architecture.md#1-architecture), [§ 
 
 | Commande | Rôle |
 |---|---|
-| `python -m filets serve [--bus local\|kafka] [--mode …] [--agents N] [--seasons S] [--llm ollama] [--no-ws]` | **salon** : attend `start_game` du menu de Godot, joue la partie, puis une autre ; `--mode/--agents/--seasons/--llm` règlent les valeurs proposées par le menu |
+| `python -m filets serve [--bus local\|kafka] [--agents N] [--seasons S] [--llm ollama] [--no-ws]` | **salon** : attend `start_game` du menu de Godot, joue la partie, puis une autre ; `--agents/--seasons/--llm` règlent les valeurs proposées par le menu |
 | `python -m filets run [--agents N] [--seasons S] [--config …] [--set clé=valeur]` | lance un run tout de suite, l'enregistre dans `runs/<id>/` |
 | `python -m filets replay <id> [--speed 4] [--ws]` | rejoue un run **sans aucun appel LLM**, recalcule et compare les indicateurs |
 | `python -m filets verify <id>` | schémas, ordre, monotonie du temps simulé, violations temporelles |
-| `python -m filets batch --config A.yaml --config B.yaml --runs 5` | runs répétés (graines successives), tableau moyenne ± écart-type, archivage SQLite |
+| `python -m filets batch --config A.yaml --config B.yaml --runs 5 [--bus local\|kafka]` | runs répétés (graines successives), tableau moyenne ± écart-type, archivage SQLite ; avec `kafka`, attend le `run_end` du service d'indicateurs |
 | `python -m filets query [analysis/queries.sql]` | requêtes reproductibles sur l'historique ; `query analysis/queries_pg.sql --pg` sur PostgreSQL |
 | `python -m filets retrieval <id> --sample 20` | échantillon de décisions et de ce qui a été retrouvé, à annoter (F2) |
 | `python -m filets ingest [--pg]` | importe les runs enregistrés dans SQLite, ou dans PostgreSQL (`--pg`) |
@@ -212,7 +212,7 @@ fois** et ne garde pas deux gros modèles en mémoire :
   150 pour une réplique, contre 350). `complete` reste le profil de référence des expériences : à utiliser pour les mesures.
 * *Les IA lentes ne font rien perdre.* Une décision est instantanée dans le monde : le monde l'attend (l'état du moteur dit qui
   réfléchit, `thinking`), plus aucune sortie, réplique ni bulletin n'est perdu pour cause de lenteur. L'incident `missed_window`
-  ne reste que dans les anciens journaux. Plus on va vite, plus l'IA paraît lente à l'écran seulement.
+  a disparu. Plus on va vite, plus l'IA paraît lente à l'écran seulement.
 
 **Sur un portable, la carte graphique chauffe.** Une partie longue avec Ollama la maintient à 100 % : vers 88 °C la fréquence tombe
 (mesuré : de 2100 MHz à 210–580 MHz) et chaque réponse met 5 à 10 fois plus de temps qu'à froid. Les IA paraissent alors « lentes »
@@ -641,7 +641,7 @@ décisions qu'aucun événement ne sépare sont demandées **en parallèle**.
   fois (`time.speech_minutes`, 20 minutes simulées) ; on répond d'abord à qui vient d'être interpellé (`destinataire`, rappelé à part
   dans l'invite : « On s'est adressé à toi »), puis selon la clé de la graine ; une réplique n'est refaite que si l'on s'est adressé à
   son auteur entre-temps. Les veillées de villages différents avancent de front. Détails : [docs/temps.md](docs/temps.md).
-* `time.mode` et la commande `set_mode` sont acceptés et ignorés (avertissement) ; `run_start.mode` vaut `unique`.
+* `time.mode`, la commande `set_mode` et `run_start.mode` ont disparu (voir la liste dans [docs/temps.md](docs/temps.md)).
 
 **Proposer une règle.** Quand une règle est en vigueur, la rappeler ne la reconduit pas : `proposition_quota: null` la garde (elle reste
 valable sans nouveau vote), un chiffre en propose une **nouvelle**. L'invite donne aussi le bilan de la règle (combien de pêcheurs l'ont
@@ -803,7 +803,7 @@ Chaque événement porte `sim_time` (moment dans le monde) et `processed_at` (mo
 information postérieure à son horizon : mémoire, archives, paroles et propositions sont filtrées,
 et toute violation est détectée et comptée.
 
-**Plus de changement de mode.** La commande `set_mode` est reçue et ignorée (avertissement dans le journal du moteur). La pause, la
+**Plus de changement de mode.** La commande `set_mode` a disparu. La pause, la
 vitesse et l'arrêt restent tracés par des `injection pause|resume|set_speed|stop`.
 
 Schémas et doc : [architecture § 2](docs/architecture.md#2-temporalité-et-horloge), [classes, monde § 13](docs/uml/classes-monde.md#13-horloge-et-pilotage), [§ 14](docs/uml/classes-monde.md#14-saison-file-dévénements-et-veillées), [séquence (c1)](docs/uml/sequences.md#c1-la-boucle-de-préparation-et-de-parole).

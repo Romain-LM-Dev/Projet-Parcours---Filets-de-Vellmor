@@ -162,11 +162,11 @@ Diagrams and docs: [architecture § 1](docs/architecture.md#1-architecture), [§
 
 | Command | Role |
 |---|---|
-| `python -m filets serve [--bus local\|kafka] [--mode …] [--agents N] [--seasons S] [--llm ollama] [--no-ws]` | **lobby**: waits for `start_game` from the Godot menu, plays the game, then another; `--mode/--agents/--seasons/--llm` set the values offered by the menu |
+| `python -m filets serve [--bus local\|kafka] [--agents N] [--seasons S] [--llm ollama] [--no-ws]` | **lobby**: waits for `start_game` from the Godot menu, plays the game, then another; `--agents/--seasons/--llm` set the values offered by the menu |
 | `python -m filets run [--agents N] [--seasons S] [--config …] [--set clé=valeur]` | starts a run right away, saves it in `runs/<id>/` |
 | `python -m filets replay <id> [--speed 4] [--ws]` | replays a run **without any LLM call**, recomputes and compares the indicators |
 | `python -m filets verify <id>` | schemas, ordering, monotonicity of simulated time, temporal violations |
-| `python -m filets batch --config A.yaml --config B.yaml --runs 5` | repeated runs (successive seeds), mean ± standard deviation table, SQLite archiving |
+| `python -m filets batch --config A.yaml --config B.yaml --runs 5 [--bus local\|kafka]` | repeated runs (successive seeds), mean ± standard deviation table, SQLite archiving; with `kafka`, waits for the `run_end` of the indicators service |
 | `python -m filets query [analysis/queries.sql]` | reproducible queries on the history; `query analysis/queries_pg.sql --pg` on PostgreSQL |
 | `python -m filets retrieval <id> --sample 20` | sample of decisions and of what was retrieved, to annotate (F2) |
 | `python -m filets ingest [--pg]` | imports the saved runs into SQLite, or into PostgreSQL (`--pg`) |
@@ -212,7 +212,7 @@ time** and does not keep two large models in memory:
   150 for a speech, against 350). `complete` remains the reference profile for experiments: use it for measurements.
 * *Slow AIs make nothing get lost.* A decision is instantaneous in the world: the world waits for it (the engine state says who
   is thinking, `thinking`), no outing, speech or ballot is lost because of slowness any more. The `missed_window` incident
-  only remains in old logs. The faster you go, the slower the AI seems, on screen only.
+  has disappeared. The faster you go, the slower the AI seems, on screen only.
 
 **On a laptop, the graphics card heats up.** A long game with Ollama keeps it at 100 %: around 88 °C the frequency drops
 (measured: from 2100 MHz to 210–580 MHz) and each answer takes 5 to 10 times longer than when cold. The AIs then seem "slow"
@@ -630,7 +630,7 @@ decisions that no event separates are requested **in parallel**.
   time (`time.speech_minutes`, 20 simulated minutes); whoever has just been addressed answers first (`destinataire`, recalled separately
   in the prompt: "Someone addressed you"), then according to the seed key; a speech is only redone if its author
   was addressed in the meantime. Gatherings of different villages move forward side by side. Details: [docs/temps.md](docs/temps.md).
-* `time.mode` and the `set_mode` command are accepted and ignored (warning); `run_start.mode` is `unique`.
+* `time.mode`, the `set_mode` command and `run_start.mode` have disappeared (see the list in [docs/temps.md](docs/temps.md)).
 
 **Proposing a rule.** When a rule is in force, recalling it does not renew it: `proposition_quota: null` keeps it (it remains
 valid without a new vote), a figure proposes a **new** one. The prompt also gives the rule's record (how many fishers
@@ -787,7 +787,7 @@ Each event carries `sim_time` (moment in the world) and `processed_at` (real mom
 information later than its horizon: memory, archives, speeches and proposals are filtered,
 and any violation is detected and counted.
 
-**No more mode changes.** The `set_mode` command is received and ignored (warning in the engine log). Pause,
+**No more mode changes.** The `set_mode` command has disappeared. Pause,
 speed and stop are still traced by `injection pause|resume|set_speed|stop`.
 
 Diagrams and docs: [architecture § 2](docs/architecture.md#2-temporalité-et-horloge), [classes, world § 13](docs/uml/classes-monde.md#13-horloge-et-pilotage), [§ 14](docs/uml/classes-monde.md#14-saison-file-dévénements-et-veillées), [sequence (c1)](docs/uml/sequences.md#c1-la-boucle-de-préparation-et-de-parole) (in French).

@@ -14,7 +14,7 @@ from pathlib import Path
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
-  run_id TEXT PRIMARY KEY, label TEXT, mode TEXT, seed INTEGER, seasons INTEGER, config_hash TEXT,
+  run_id TEXT PRIMARY KEY, label TEXT, seed INTEGER, seasons INTEGER, config_hash TEXT,
   n_fishers INTEGER, rule_fraction REAL, communication TEXT, catches_visible INTEGER, capacity REAL,
   llm_tiers TEXT, started_at TEXT, end_reason TEXT, seasons_completed INTEGER
 );
@@ -58,8 +58,9 @@ CREATE VIEW IF NOT EXISTS v_llm_calls AS
          json_extract(payload,'$.completion_tokens') AS completion_tokens,
          json_extract(payload,'$.latency_s') AS latency_s, json_extract(payload,'$.status') AS status
   FROM events WHERE type='llm_call';
-CREATE VIEW IF NOT EXISTS v_season_indicators AS
-  SELECT i.run_id, r.label, r.mode, r.seed, r.communication, r.rule_fraction, i.season,
+DROP VIEW IF EXISTS v_season_indicators;      -- la vue a perdu `mode` : on la recrée
+CREATE VIEW v_season_indicators AS
+  SELECT i.run_id, r.label, r.seed, r.communication, r.rule_fraction, i.season,
          json_extract(i.values_json,'$.stock_ratio') AS stock_ratio,
          json_extract(i.values_json,'$.total_catch') AS total_catch,
          json_extract(i.values_json,'$.norm_index') AS norm_index,
@@ -88,10 +89,10 @@ class HistoryStore:
             ev["processed_at"], ev["wall_clock"], ev["schema_version"], json.dumps(p, ensure_ascii=False)))
         if ev["type"] == "run_start":
             sc = p["scenario"]
-            self.db.execute("INSERT OR REPLACE INTO runs (run_id,label,mode,seed,seasons,config_hash,n_fishers,"
+            self.db.execute("INSERT OR REPLACE INTO runs (run_id,label,seed,seasons,config_hash,n_fishers,"
                             "rule_fraction,communication,catches_visible,capacity,llm_tiers,started_at) "
-                            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (
-                ev["run_id"], p.get("label", ""), p["mode"], p["seed"], p["seasons"], p["config_hash"],
+                            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (
+                ev["run_id"], p.get("label", ""), p["seed"], p["seasons"], p["config_hash"],
                 p.get("population", {}).get("fishers"), p.get("population", {}).get("rule_fraction"),
                 sc["communication"], int(sc["catches_visible"]), p["lake"]["capacity"],
                 json.dumps(p["llm_tiers"]), ev["wall_clock"]))

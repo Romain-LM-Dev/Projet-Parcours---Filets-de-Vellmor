@@ -488,8 +488,7 @@ func _build_ai_strip(col: Control) -> void:
 		_show_reflection(i))
 	strip.add_child(_ai_choice("Réflexion", opt_reflection, 130))
 	opt_speed = _option([])
-	opt_speed.tooltip_text = "Synchrone : rythme d'affichage. Asynchrone : le temps du monde suit le temps réel à cette vitesse, " \
-		+ "donc une IA lente paraît moins lente quand on ralentit."
+	opt_speed.tooltip_text = "Vitesse d'affichage : réfléchir ne prend pas de temps simulé, l'horloge du monde avance au rythme choisi."
 	opt_speed.item_selected.connect(func(_i: int) -> void:
 		if not _updating:
 			speed_touched = true
@@ -1381,7 +1380,7 @@ func build_config() -> Dictionary:
 			"experience": int(f["experience"]), "wealth": float(f["wealth"]), "debt_payment": float(f["debt_payment"]),
 			"kind": str(f["kind"]), "tier": str(f["tier"]), "boat": str(f.get("boat", "chaloupe"))})
 	return {
-		"mode": "unique", "seasons": int(spin_seasons.value), "seed": int(spin_seed.value),
+		"seasons": int(spin_seasons.value), "seed": int(spin_seed.value),
 		"communication": str(opt_comm.get_item_metadata(opt_comm.selected)), "catches_visible": chk_visible.button_pressed,
 		"assembly_rounds": int(spin_rounds.value),
 		"council": str(opt_council.get_item_metadata(opt_council.selected)), "climate": chk_climate.button_pressed, "patrol": chk_patrol.button_pressed,

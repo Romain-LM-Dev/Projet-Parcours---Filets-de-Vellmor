@@ -132,7 +132,7 @@ def run_ballot_game(tmp_path, run_id):
 
 
 def test_ai_fishers_who_supported_nothing_get_a_ballot_and_a_rule_is_voted(tmp_path):
-    world, events, rec = run_ballot_game(tmp_path, "ballot-sync")
+    world, events, rec = run_ballot_game(tmp_path, "ballot")
     votes = [e["payload"] for e in events if e["type"] == "llm_call" and e["payload"]["purpose"] == "vote"]
     assert len(votes) == 3 and all(v["system"] == "S1" and v["status"] == "ok" for v in votes)     # les trois qui n'avaient rien soutenu
     assert len([e for e in events if e["type"] == "proposal"]) == 1                                # une seule proposition sur la table

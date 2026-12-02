@@ -1,4 +1,4 @@
-"""Pilotage d'une partie : pause, vitesse, mode synchrone/asynchrone, arrêt."""
+"""Pilotage d'une partie : pause, vitesse, arrêt."""
 from __future__ import annotations
 
 import asyncio
@@ -233,23 +233,6 @@ def test_max_speed_removes_waiting_and_bad_values_are_ignored(tmp_path):
     assert seen["status"][-1]["fast"] is True
 
 
-# ---------------------------------------------------------------- mode
-def test_set_mode_is_accepted_and_ignored(tmp_path, caplog):
-    """Il n'y a plus qu'un mode de temps (docs/temps.md) : l'ancienne commande est reçue, avertie, sans effet."""
-    world, bus, _ = make_world(tmp_path, "mode", seasons=2)
-    seen = collect(bus)
-
-    async def script(w):
-        await started(seen)
-        w.handle_command({"type": "set_mode", "value": "async"})
-
-    asyncio.run(drive(world, script))
-    events = read_events(tmp_path, "mode")
-    assert [e["payload"]["mode"] for e in types(events, "season_start")] == ["unique", "unique"]
-    assert not [e for e in types(events, "injection") if e["payload"]["injection_type"] == "set_mode"]
-    assert seen["status"][-1]["mode"] == "unique" and seen["status"][-1]["pending_mode"] is None
-    assert any("set_mode" in r.message for r in caplog.records)
-    assert verify("mode", world.cfg)
 
 
 def test_status_tells_who_is_thinking(tmp_path, monkeypatch):

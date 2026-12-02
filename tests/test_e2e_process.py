@@ -26,8 +26,8 @@ def fisher(first, hamlet, arch):
             "debt_payment": 0, "kind": "rule", "tier": "auto"}
 
 
-def request(seasons=4, mode="sync", speed=1.0):
-    return {"mode": mode, "seasons": seasons, "seed": 5, "communication": "valley", "catches_visible": True,
+def request(seasons=4, speed=1.0):
+    return {"seasons": seasons, "seed": 5, "communication": "valley", "catches_visible": True,
             "llm": "scripted", "speed": speed,
             "population": {"elder": True, "elder_kind": "rule", "fishers": [
                 fisher("Aldric", "Ostrel", "taiseux"), fisher("Odile", "Tilque", "beau_parleur"),
@@ -83,7 +83,7 @@ async def connect_when_up(port, timeout=30.0):
 def test_a_player_session_against_a_real_engine_process(tmp_path):
     port = free_port()
     proc = subprocess.Popen(
-        [sys.executable, "-m", "filets", "serve", "--ws-port", str(port), "--mode", "sync",
+        [sys.executable, "-m", "filets", "serve", "--ws-port", str(port),
          "--set", f"output.runs_dir={tmp_path / 'runs'}", "--set", "time.sim_hours_per_second=720"],
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
 
@@ -93,7 +93,7 @@ def test_a_player_session_against_a_real_engine_process(tmp_path):
         # --- 1. à la connexion : le catalogue, puis l'état du salon
         await c.until(lambda: c.of("catalog") and c.status.get("state") == "idle", 20, "salon ouvert")
         cat = c.of("catalog")[0]
-        assert cat["defaults"].get("mode", "unique") in ("sync", "unique") and len(cat["base_population"]) == 8
+        assert len(cat["base_population"]) == 8
         assert [m["topic"] for m in c.messages[:3]] == ["catalog", "status", "hello"]
         assert c.status["lobby"] is True and c.status["controls"] is True
 
@@ -114,23 +114,21 @@ def test_a_player_session_against_a_real_engine_process(tmp_path):
         await c.send(type="resume")
         await c.until(lambda: c.status.get("state") == "running" and len(c.of("events")) > frozen, what="reprise")
 
-        # --- 4. l'ancien changement de mode est reçu et ignoré : un seul mode de temps
-        await c.send(type="set_mode", value="async")
+        # --- 4. la saison suivante arrive
         await c.until(lambda: len(c.events("season_start")) >= 2, what="saison suivante")
-        assert c.status["pending_mode"] is None and c.status["mode"] == "unique"
+        assert "mode" not in c.status and "pending_mode" not in c.status
 
         # --- 5. vitesse maximale : la fin arrive vite
         await c.send(type="set_speed", value="max")
         await c.until(lambda: c.status.get("fast") is True, what="vitesse max")
         await c.until(lambda: c.status.get("state") == "ended", 40, "fin de partie")
         assert c.status["end_reason"] == "completed" and c.status["lobby"] is True
-        modes = [e["payload"]["mode"] for e in c.events("season_start")]
-        assert set(modes) == {"unique"} and len(modes) == 4
+        assert len(c.events("season_start")) == 4
         injected = [e["payload"]["injection_type"] for e in c.events("injection")]
-        assert injected[:2] == ["pause", "resume"] and "set_mode" not in injected and "set_speed" in injected
+        assert injected[:2] == ["pause", "resume"] and "set_speed" in injected
 
         # --- 6. une deuxième partie, autre composition, sans rien relancer
-        req2 = request(seasons=2, mode="async", speed="max")
+        req2 = request(seasons=2, speed="max")
         req2["population"]["fishers"] = req2["population"]["fishers"][:2]
         await c.send(type="start_game", config=req2)
         await c.until(lambda: c.status.get("state") == "ended" and c.status.get("run_id") != run_id, 40, "2e partie")

@@ -1,13 +1,6 @@
 {
   "type": "object",
   "properties": {
-    "mode": {
-      "enum": [
-        "unique",
-        "sync",
-        "async"
-      ]
-    },
     "seed": {
       "type": "integer"
     },
@@ -86,7 +79,6 @@
     }
   },
   "required": [
-    "mode",
     "seed",
     "seasons",
     "lake",

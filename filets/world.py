@@ -10,21 +10,8 @@ Calendrier d'une saison (jours simulés depuis le début de la saison, configura
     J29        fin de la veillée : adoption d'une règle si au moins la moitié des élus présents la soutient
     J29 21:36  repeuplement du lac, bilan de saison, promesses tenues ou trahies
 
-Mode synchrone : à chaque pas, tous les agents observent le même instantané, décident
-(la latence des LLM n'a aucun effet sur le temps simulé), puis leurs actions s'appliquent
-au même instant. Si la somme des prises dépasse le stock, elles sont rationnées au prorata.
-À la veillée, on parle à tour de rôle et chacun entend ceux qui ont parlé avant lui : les dialogues sont dépendants.
-
-Mode asynchrone : l'horloge avance avec le temps réel. Chaque pêcheur se réveille à son
-propre rythme, observe le lac, réfléchit (latence réelle du LLM), et sa prise s'applique
-au stock *du moment où il a fini de réfléchir* : il a pu changer entre-temps (écart tracé
-dans l'événement `catch` : `stock_observed` vs `stock_before`). À la veillée, chacun s'exprime
-de son côté dès qu'il a fini de réfléchir, sans entendre les autres : les dialogues sont indépendants,
-et tous votent ensuite sur ce qui a été déposé.
-
-Chaque saison est jouée par l'un des deux orchestrateurs, choisi à son début : le joueur peut donc
-passer de l'un à l'autre en cours de partie (effet à la saison suivante), mettre en pause, changer
-la vitesse ou arrêter (voir `control.GameControl`).
+Un seul mode de temps (voir docs/temps.md) : réfléchir ne prend pas de temps simulé, agir en prend. Le joueur peut
+mettre en pause, changer la vitesse ou arrêter (voir `control.GameControl`).
 """
 from __future__ import annotations
 
@@ -150,7 +137,6 @@ class Assembly:
     stated: dict[str, tuple[str, str | None, float, str]] = field(default_factory=dict)     # agent -> (type, cible, valeur) qu'il a dit vouloir (proposé, ou promesse de quota)
     accused: list[tuple[float, str]] = field(default_factory=list)     # (instant, accusé) : qui a été mis en cause, et quand
     sanctions: dict[str, Sanction] = field(default_factory=dict)        # propositions soumises au vote (voir `Sanction`)
-    mode: str = "unique"             # (l'ancien choix synchrone / asynchrone n'existe plus ; voir docs/temps.md)
     delegates: bool = False          # le conseil des élus (un par village), et non tous les pêcheurs
     closed: bool = False
 
@@ -211,7 +197,7 @@ class World:
         self.run_id = run_id
         self.engine_id = engine_id      # identifie le processus moteur dans les messages d'état
         self.lobby = lobby              # vrai si un salon (`serve`) peut lancer la partie suivante
-        self.advised_speed = advised_speed   # vitesse conseillée en asynchrone avec ce moteur d'IA (voir `catalog.LLM_OPTIONS`)
+        self.advised_speed = advised_speed   # vitesse d'affichage conseillée avec ce moteur d'IA (voir `catalog.LLM_OPTIONS`)
         self.ended = False
         seed = int(cfg["run"]["seed"])
         t = cfg["time"]
@@ -1283,7 +1269,7 @@ class World:
         return entry, history[-6:]
 
     async def observe(self, agent: Agent, horizon: float, purpose: str, assembly: Assembly | None = None, rnd: int = 1):
-        """Construit ce que l'agent sait à l'instant `horizon` : rien de postérieur (C6). Asynchrone : la mémoire et le corpus
+        """Construit ce que l'agent sait à l'instant `horizon` : rien de postérieur (C6). La mémoire et le corpus
         peuvent être dans PostgreSQL (`rag.backend: pgvector`)."""
         season = self.clock.season_of(horizon)
         p = agent.profile
@@ -1794,7 +1780,7 @@ class World:
             return ev
         # le bilan de la saison côté déclarations : le total dit à l'ancien (chaque sortie a eu son `report`)
         self.reports[(agent.id, season)] = {"sim_time": self.clock.now(), "event_id": ev["event_id"], "payload": {
-            "agent": agent.id, "hamlet": hamlet, "declared": said, "landed": landed, "catch_event_id": ev["event_id"]}}
+            "agent": agent.id, "hamlet": hamlet, "declared": said, "landed": landed}}
         agent.declared[season] = said
         lied = [o for o in outs if o["tonnes"] - o.get("said", o["tonnes"]) >= MIN_LIE_T]
         note = f"J'ai pêché {landed:g} t cette saison ; le lac m'a semblé contenir environ {stock_observed:.0f} t. {outings_text(outs) if outs else 'Je ne suis pas sorti en mer.'}"
@@ -1833,7 +1819,7 @@ class World:
         params = {k: v for k, v in cmd.items() if k != "type"}
         if ctype in ("start_game", "new_game", "generate_world"):
             return          # commandes du salon (Engine) : sans objet pendant une partie
-        if ctype in ("pause", "resume", "set_speed", "set_mode", "stop"):
+        if ctype in ("pause", "resume", "set_speed", "stop"):
             self._control_command(ctype, cmd, params, source)
             return
         inj = self.events.emit("injection", {"injection_type": ctype, "params": params, "source": source})
@@ -1871,9 +1857,6 @@ class World:
             changed = ctl.pause()
         elif ctype == "resume":
             changed = ctl.resume()
-        elif ctype == "set_mode":      # il n'y a plus qu'un mode de temps (docs/temps.md) : la commande est reçue, sans effet
-            log.warning("set_mode (%s) ignoré : il n'y a plus qu'un seul mode de temps", cmd.get("value"))
-            changed = False
         else:   # set_speed : un facteur (×0,25 à ×16…) ou "max" (aucune attente d'affichage)
             value = cmd.get("value")
             if value == "max":
@@ -1915,7 +1898,7 @@ class World:
         return {
             "state": state or ("paused" if ctl.paused else "running"),
             "engine_id": self.engine_id, "wall_clock": dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds"),
-            "run_id": self.run_id, "mode": "unique", "pending_mode": None, "speed": self.clock.speed,
+            "run_id": self.run_id, "speed": self.clock.speed,
             "fast": self.clock.fast, "paused": ctl.paused, "season": self.season, "seasons": int(self.cfg["run"]["seasons"]),
             "sim_label": self.clock.label(), "end_reason": None, "error": None, "controls": True, "lobby": self.lobby,
             "ai": self.ai_providers, "advised_speed": self.advised_speed,
@@ -2200,7 +2183,7 @@ class World:
         k = season % len(reps) if reps else 0
         return elder + reps[k:] + reps[:k]
 
-    def open_assemblies(self, season: int, close_t: float, mode: str = "unique") -> list[Assembly]:
+    def open_assemblies(self, season: int, close_t: float) -> list[Assembly]:
         # le soir de la veillée (qu'elle se tienne ou non) : les indices de la saison réunis, et ce qu'ils établissent, relaté
         # par l'ancien ; ce que chacun en pense, et ce que la vallée en décide, se dira à la veillée
         self.investigate(season)
@@ -2220,8 +2203,8 @@ class World:
         out = []
         for scope, members in groups.items():
             council = scope == "valley" and self.delegates and bool(self.reps)
-            asm = Assembly(scope, members, season, close_t, mode=mode, delegates=council)
-            self.events.emit("assembly_start", {"scope": scope, "participants": members, "mode": mode,
+            asm = Assembly(scope, members, season, close_t, delegates=council)
+            self.events.emit("assembly_start", {"scope": scope, "participants": members,
                                                 **({"delegates": dict(self.reps)} if council else {})})
             out.append(asm)
         self.assemblies = out
@@ -2686,7 +2669,7 @@ class World:
         return " ; ".join(bits) or none
 
     async def ballots(self, asms: list[Assembly]) -> None:
-        """Le bulletin de chacun, en même temps (synchrone : juste avant la clôture)."""
+        """Le bulletin de chacun, en même temps (juste avant la clôture)."""
         await asyncio.gather(*(ballot(self, a, asm) for asm in asms for a in self.ballot_candidates(asm)))
 
     def closing_vote(self, asm: Assembly):
@@ -3122,7 +3105,7 @@ class World:
     def start(self):
         cfg_hash = hashlib.sha1(json.dumps(self.cfg, sort_keys=True, default=str).encode()).hexdigest()[:12]
         self.events.emit("run_start", {
-            "mode": "unique", "seed": int(self.cfg["run"]["seed"]), "seasons": int(self.cfg["run"]["seasons"]),
+            "seed": int(self.cfg["run"]["seed"]), "seasons": int(self.cfg["run"]["seasons"]),
             "lake": {"capacity": self.capacity, "stock": round(self.lake_stock(), 3), "growth_rate": self.lake.r,
                      "collapse_ratio": self.lake.collapse_ratio,
                      "sustainable_yield": round(sum(lk.r * lk.capacity / 4.0 for lk in self.lakes.values()), 3)},
@@ -3199,7 +3182,7 @@ class World:
         self.live.clear()
         self.conditions = cond = self.climate.begin(season)
         cond["days"] = self.weather(season)                    # le temps de chaque jour de pêche, connu de l'interface
-        self.events.emit("season_start", {"stock": round(self.lake_stock(), 3), "mode": "unique", "conditions": cond,
+        self.events.emit("season_start", {"stock": round(self.lake_stock(), 3), "conditions": cond,
                                           **({"lakes": self.stocks()} if self.multi else {})})
         if self.climate.new:
             ev = self.climate.new

@@ -70,13 +70,13 @@ Il n'y a qu'un seul mode de temps (spécification : [temps.md](temps.md)), mené
 * **La pêche** (détail : [peche.md](peche.md)) : chaque pêcheur a un jour de départ tiré dans `time.departure_spread_days` ; son **plan de saison** (grand modèle) a ce jour pour horizon. Ensuite il décide chaque sortie lui-même, à l'ouverture et à chaque retour (quand, où, combien, courte de 3 h ou longue de 7 h ; réflexe tev1 en routine, grand modèle quand `routing.outing_reasons` trouve du nouveau). Les sorties durent des heures, jamais de 21 h à 5 h, plusieurs par jour sont possibles ; chacune retire son poisson du lac **à son retour** (événement `outing`), dans la limite de sa cale ; rien ne part après `fishing_close_day`. À chaque retour il déclare la sortie (`report`) en décidant la suivante ; le dernier retour déclenche bilan et vente, et les indices, par sortie, sont réunis au soir de la veillée.
 * **La veillée** : au fil de l'eau (`Village` dans `scheduler.py`) : répliques préparées en parallèle, une seule personne parle à la fois (`time.speech_minutes`), préparation refaite seulement pour qui a été interpellé ; les veillées de villages différents avancent de front, puis bulletins en parallèle.
 * **L'affichage** : entre deux échéances, l'horloge avance à `sim_hours_per_second × vitesse`, accélérée de `idle_speedup` ; pendant une décision, `SimClock.now()` vaut son horizon (`SimClock.local`). Pause, vitesse et arrêt viennent de `control.py`. L'état du moteur dit qui réfléchit (`thinking`).
-* `time.mode` (synchrone / asynchrone) et la commande `set_mode` sont acceptés et ignorés (avertissement) ; `run_start.mode` vaut `unique`.
+* Le temps n'a plus qu'un mode (ordonnanceur à événements, voir [temps.md](temps.md)) : `time.mode`, la commande `set_mode` et `run_start.mode` ont disparu.
 
 Ce qui réduit l'attente sans fausser le monde :
 
 * entre deux échéances, l'horloge accélère (`idle_speedup`, × 40) : on ne regarde pas un monde vide ;
 * la **vitesse** (× 1/16 à × 16, ou « max ») se change à tout moment ; **la pause** fige tout, y compris les appels aux IA ;
-* les IA lentes ne ratent plus de fenêtre : le monde les attend (l'incident `missed_window` ne reste que dans les anciens journaux) ;
+* les IA lentes ne ratent plus de fenêtre : le monde les attend (l'incident `missed_window` a disparu) ;
 * le **système 1** (§ 4) réduit le temps de réflexion lui-même, et le modèle de décision open plus encore.
 
 ## 3. Communication et mémoire

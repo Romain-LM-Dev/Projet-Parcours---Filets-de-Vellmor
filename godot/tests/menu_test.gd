@@ -50,7 +50,7 @@ func _initialize() -> void:
 	var pick_llm := func(id: String) -> void:
 		m._select_meta(m.opt_llm, id)
 		m.opt_llm.item_selected.emit(m.opt_llm.selected)       # comme un clic du joueur
-	check(not "mode_buttons" in m and not m.has_method("_set_mode"), "le menu n'a plus de choix Synchrone / Asynchrone")
+	check(not "mode_buttons" in m,"le menu n'a pas de choix de mode de temps")
 	check(speed_is.call(1.0), "vitesse de départ × 1")
 	pick_llm.call("ollama_fast")
 	check(speed_is.call(1.0), "Ollama : pas de ralentissement imposé, l'horloge attend l'IA")
@@ -81,7 +81,7 @@ func _initialize() -> void:
 	m.chk_elder.button_pressed = true
 	m.opt_elder.select(1)
 	var cfg1: Dictionary = m.build_config()
-	check(cfg1["mode"] == "unique" and cfg1["seasons"] == 4 and cfg1["seed"] == 123, "mode unique, saisons, graine")
+	check(cfg1["seasons"] == 4 and cfg1["seed"] == 123 and not cfg1.has("mode"), "saisons, graine, pas de mode de temps")
 	check(cfg1["communication"] == "hamlet" and cfg1["catches_visible"] == false, "veillées par hameau, prises cachées")
 	check(cfg1["llm"] == "ollama" and cfg1["speed"] == "max", "Ollama, vitesse maximale")
 	check(cfg1["population"]["elder"] == true and cfg1["population"]["elder_kind"] == "rule", "ancien à règles")

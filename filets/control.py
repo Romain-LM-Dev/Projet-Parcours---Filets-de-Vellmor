@@ -6,9 +6,6 @@ ici, et l'ordonnanceur (`scheduler.py`) consulte cet objet aux points de passage
 * `checkpoint()` bloque tant que la partie est en pause et lève `StopRun` si l'arrêt est demandé ;
 * `sleep()` est une attente (vitesse ×1) qui respecte la pause et les changements de vitesse ;
 * `guard()` fait la course entre un travail (appels LLM en cours) et l'arrêt demandé.
-
-Il n'y a plus qu'un seul mode de temps (voir `docs/temps.md`) : `time.mode` et la commande `set_mode`
-sont acceptés et ignorés.
 """
 from __future__ import annotations
 

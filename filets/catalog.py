@@ -66,11 +66,6 @@ REFLECTIONS = [
      "detail": "Réponses libres et contexte complet (profil de référence des expériences) : plus lent."},
 ]
 
-# Un seul mode de temps (docs/temps.md) : la liste ne sert plus qu'à valider la demande (« sync » et « async » : anciennes
-# demandes, ignorées) ; le catalogue ne la publie plus.
-# un seul mode de temps ; « sync » et « async » restent acceptés (anciennes demandes, anciens journaux) et sont ignorés
-MODES = [{"id": "unique", "label": "Unique"}, {"id": "sync", "label": "Synchrone"}, {"id": "async", "label": "Asynchrone"}]
-
 COMMUNICATIONS = [
     {"id": "valley", "label": "Conseil de la vallée"},
     {"id": "hamlet", "label": "Par village"},
@@ -169,7 +164,7 @@ def build_catalog(cfg: dict, llm: str = "scripted") -> dict:
         ],
         "base_population": base,
         "defaults": {
-            "mode": "unique", "seasons": int(cfg["run"]["seasons"]), "seed": int(cfg["run"]["seed"]),
+            "seasons": int(cfg["run"]["seasons"]), "seed": int(cfg["run"]["seed"]),
             "communication": scn["communication"], "catches_visible": bool(scn["catches_visible"]),
             "council": scn.get("council", "delegates"), "patrol": bool((scn.get("patrol") or {}).get("enabled", True)),
             "speed": 1.0, "llm": option["id"],

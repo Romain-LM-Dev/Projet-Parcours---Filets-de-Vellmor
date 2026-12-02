@@ -499,3 +499,34 @@ def test_the_store_service_writes_to_postgres_then_commits_its_kafka_position(pg
             except Exception:
                 pass
     assert n == len(events) and committed == end
+
+
+def test_sqlite_view_is_rebuilt_without_the_old_mode_column(tmp_path):
+    path = tmp_path / "h.db"
+    HistoryStore(path).db.close()
+    import sqlite3
+    db = sqlite3.connect(str(path))
+    db.executescript("DROP VIEW v_season_indicators; CREATE VIEW v_season_indicators AS SELECT 'x' AS run_id, 'unique' AS mode;")
+    db.close()
+    store = HistoryStore(path)
+    cols = [r[1] for r in store.db.execute("PRAGMA table_info(v_season_indicators)")]
+    assert "mode" not in cols and "stock_ratio" in cols
+
+
+def test_postgres_view_is_rebuilt_without_the_old_mode_column(pg_dsn):
+    async def main():
+        s = PgHistoryStore(pg_dsn)
+        await s.open()
+        async with s.pool.acquire() as conn:
+            await conn.execute("DROP VIEW v_season_indicators; CREATE VIEW v_season_indicators AS SELECT 'x'::text AS run_id, 'unique'::text AS mode")
+        await s.pool.close()
+        s = PgHistoryStore(pg_dsn)
+        await s.open()
+        async with s.pool.acquire() as conn:
+            cols = [r["column_name"] for r in await conn.fetch(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = 'v_season_indicators'")]
+        await s.pool.close()
+        return cols
+
+    cols = asyncio.run(main())
+    assert "mode" not in cols and "stock_ratio" in cols

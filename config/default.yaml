@@ -120,8 +120,7 @@ climate:
   disabled_events: []
 
 time:
-  # Un seul mode de temps (docs/temps.md) : réfléchir ne prend pas de temps simulé, agir en prend. `time.mode` (sync / async),
-  # `wait_for_ai`, `ballot_lead_days` et `assembly_turn_gap_days` n'existent plus : acceptés, ignorés (avertissement au chargement).
+  # Un seul mode de temps (docs/temps.md) : réfléchir ne prend pas de temps simulé, agir en prend.
   season_days: 30
   fishing_open_day: 0.25      # J0 06:00
   fishing_close_day: 20.0     # aucune sortie ne commence au-delà (celle qui a commencé rentre normalement)
@@ -129,7 +128,7 @@ time:
   assembly_close_day: 29.0
   regrowth_day: 29.9
   # le jour de départ de chaque pêcheur est tiré de la graine dans cet intervalle (jours après l'ouverture) ; sa décision de prise a
-  # ce jour pour horizon (ancien nom : async_offset_days)
+  # ce jour pour horizon
   departure_spread_days: [0.0, 4.0]
   # la veillée : une seule personne parle à la fois, et une réplique dure ce nombre de minutes simulées
   speech_minutes: 20

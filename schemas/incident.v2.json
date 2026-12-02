@@ -12,7 +12,6 @@
         "quota",
         "invalid_value",
         "assistant_posture",
-        "missed_window",
         "schema_violation",
         "temporal_violation"
       ]

@@ -1,7 +1,6 @@
 """Les bords de la pêche en plusieurs sorties (`World.outings`, `World.apply_catch`, `Climate.day_factor`, `World.investigate`) : une
 seule sortie ou beaucoup, une prise visée nulle, un lac vide ou rationné, un interdit qui sort en cachette, le temps seul sans la
-chance, une tempête sur une barque, la patrouille qui n'a croisé qu'une partie des sorties, et la même pêche en synchrone comme en
-asynchrone. Les tests de `test_valley.py` couvrent le cas courant ; ceux-ci posent les sorties à la main (le cache `Agent.outings`)
+chance, une tempête sur une barque, la patrouille qui n'a croisé qu'une partie des sorties, et la même pêche sur un grand lac comme sur un petit. Les tests de `test_valley.py` couvrent le cas courant ; ceux-ci posent les sorties à la main (le cache `Agent.outings`)
 quand il faut des tonnes qu'on calcule de tête, et ne dépendent d'aucune valeur tirée au hasard.
 """
 from __future__ import annotations
@@ -32,7 +31,7 @@ def set_outings(agent, season, yields, weather="ordinaire"):
 
 
 def played(tmp_path, run_id, seasons=2, **over):
-    """Une partie synchrone sur un grand lac (personne n'est rationné), avec chance et temps : le monde et son journal."""
+    """Une partie sur un grand lac (personne n'est rationné), avec chance et temps : le monde et son journal."""
     over = {"economy__luck": 0.4, "climate__enabled": True, "lake__capacity": 1000.0, **over}
     world, bus, _ = make_world(tmp_path, run_id, seasons=seasons, **over)
     asyncio.run(world.run())

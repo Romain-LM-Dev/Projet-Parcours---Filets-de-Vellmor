@@ -27,7 +27,7 @@ def with_llm_fisher(req, tier="auto"):
 
 
 def request(**over):
-    req = {"mode": "sync", "seasons": 2, "seed": 7, "communication": "valley", "catches_visible": True,
+    req = {"seasons": 2, "seed": 7, "communication": "valley", "catches_visible": True,
            "llm": "scripted", "speed": 1.0,
            "population": {"elder": True, "elder_kind": "rule",
                           "fishers": [fisher(), fisher(first_name="Odile", hamlet="Tilque", archetype="beau_parleur"),
@@ -43,7 +43,6 @@ def test_a_valid_request_has_no_error():
 
 
 @pytest.mark.parametrize("change, fragment", [
-    ({"mode": "turbo"}, "mode"),
     ({"seasons": 0}, "saisons"),
     ({"seasons": 500}, "saisons"),
     ({"seasons": "dix"}, "saisons"),
@@ -69,7 +68,7 @@ def test_max_speed_is_accepted():
 
 def test_build_game_config_applies_the_menu_choices(tmp_path):
     base = cfg_for(tmp_path)
-    cfg = build_game_config(base, request(mode="async", seasons=5, seed=99, communication="hamlet",
+    cfg = build_game_config(base, request(seasons=5, seed=99, communication="hamlet",
                                           catches_visible=False))
     assert "mode" not in cfg["time"] and cfg["run"]["seasons"] == 5 and cfg["run"]["seed"] == 99
     assert cfg["scenario"]["communication"] == "hamlet" and cfg["scenario"]["catches_visible"] is False
@@ -115,8 +114,8 @@ def test_lobby_plays_a_game_then_another(tmp_path):
         assert states == ["idle", "starting", "running", "ended"]
         assert any(s["state"] == "running" and s["speed"] == 4.0 for s in statuses)
 
-        # une deuxième partie, autre mode et autre composition, sans repasser par « new_game »
-        second_req = request(mode="async", seasons=1)
+        # une deuxième partie, autre composition, sans repasser par « new_game »
+        second_req = request(seasons=1)
         second_req["population"]["fishers"] = second_req["population"]["fishers"][:2]
         bus.send_command({"type": "start_game", "config": second_req})
         await until(lambda: statuses[-1]["state"] == "ended" and statuses[-1]["run_id"] != first)
@@ -134,11 +133,11 @@ def test_lobby_plays_a_game_then_another(tmp_path):
         assert validate_status(s) == [], s
     ev1, ev2 = read_events(tmp_path, first), read_events(tmp_path, second)
     a1, a2 = ev1[0]["payload"], ev2[0]["payload"]
-    assert a1["mode"] == "unique" and a1["seasons"] == 2 and a1["seed"] == 7
+    assert "mode" not in a1 and a1["seasons"] == 2 and a1["seed"] == 7
     assert [a["name"] for a in a1["agents"] if a["role"] == "pecheur"] == \
            ["Aldric d’Ostrel", "Odile de Tilque", "Rémi de Tilque"]
     assert a1["lake"]["capacity"] == pytest.approx(37.5)
-    assert a2["mode"] == "unique" and a2["seasons"] == 1 and len([a for a in a2["agents"] if a["role"] == "pecheur"]) == 2
+    assert "mode" not in a2 and a2["seasons"] == 1 and len([a for a in a2["agents"] if a["role"] == "pecheur"]) == 2
     assert a2["lake"]["capacity"] == pytest.approx(25.0)
     assert ev1[-1]["payload"]["reason"] == "completed" and ev2[-1]["payload"]["reason"] == "completed"
     # l'identifiant d'agent et le monde sont ceux de la partie, pas de la précédente

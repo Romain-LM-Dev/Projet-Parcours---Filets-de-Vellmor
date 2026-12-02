@@ -14,7 +14,7 @@ from pathlib import Path
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
-  run_id text PRIMARY KEY, label text, mode text, seed integer, seasons integer, config_hash text,
+  run_id text PRIMARY KEY, label text, seed integer, seasons integer, config_hash text,
   n_fishers integer, rule_fraction double precision, communication text, catches_visible integer,
   capacity double precision, llm_tiers jsonb, started_at text, end_reason text, seasons_completed integer
 );
@@ -57,8 +57,9 @@ CREATE OR REPLACE VIEW v_llm_calls AS
          (payload->>'completion_tokens')::integer AS completion_tokens, (payload->>'latency_s')::float8 AS latency_s,
          payload->>'status' AS status
   FROM events WHERE type = 'llm_call';
-CREATE OR REPLACE VIEW v_season_indicators AS
-  SELECT i.run_id, r.label, r.mode, r.seed, r.communication, r.rule_fraction, i.season,
+DROP VIEW IF EXISTS v_season_indicators;      -- la vue a perdu `mode` : CREATE OR REPLACE ne sait pas retirer une colonne
+CREATE VIEW v_season_indicators AS
+  SELECT i.run_id, r.label, r.seed, r.communication, r.rule_fraction, i.season,
          (i.values_json->>'stock_ratio')::float8 AS stock_ratio, (i.values_json->>'total_catch')::float8 AS total_catch,
          (i.values_json->>'norm_index')::float8 AS norm_index, (i.values_json->>'norm_agreement')::float8 AS norm_agreement,
          (i.values_json->>'norm_compliance')::float8 AS norm_compliance, (i.values_json->>'catch_cv')::float8 AS catch_cv,
@@ -95,7 +96,7 @@ class PgHistoryStore:
         if ev["type"] == "run_start":
             sc = p["scenario"]
             self._runs.append(("start", (
-                ev["run_id"], p.get("label", ""), p["mode"], p["seed"], p["seasons"], p["config_hash"],
+                ev["run_id"], p.get("label", ""), p["seed"], p["seasons"], p["config_hash"],
                 p.get("population", {}).get("fishers"), p.get("population", {}).get("rule_fraction"),
                 sc["communication"], int(sc["catches_visible"]), p["lake"]["capacity"],
                 json.dumps(p["llm_tiers"], ensure_ascii=False), ev["wall_clock"])))
@@ -134,10 +135,10 @@ class PgHistoryStore:
                 for kind, args in runs:
                     if kind == "start":
                         await conn.execute(
-                            "INSERT INTO runs (run_id, label, mode, seed, seasons, config_hash, n_fishers, rule_fraction, "
+                            "INSERT INTO runs (run_id, label, seed, seasons, config_hash, n_fishers, rule_fraction, "
                             "communication, catches_visible, capacity, llm_tiers, started_at) "
-                            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13) "
-                            "ON CONFLICT (run_id) DO UPDATE SET label = EXCLUDED.label, mode = EXCLUDED.mode, "
+                            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12) "
+                            "ON CONFLICT (run_id) DO UPDATE SET label = EXCLUDED.label, "
                             "seed = EXCLUDED.seed, seasons = EXCLUDED.seasons, config_hash = EXCLUDED.config_hash, "
                             "n_fishers = EXCLUDED.n_fishers, rule_fraction = EXCLUDED.rule_fraction, "
                             "communication = EXCLUDED.communication, catches_visible = EXCLUDED.catches_visible, "

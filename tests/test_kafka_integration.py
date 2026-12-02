@@ -161,7 +161,7 @@ def test_engine_lobby_over_kafka_waits_for_its_partition_then_plays(kcfg, tmp_pa
         client.flush()
         await until(lambda: any(s.get("error") for s in statuses))              # (un refus se dit une fois, dans un seul état)
         assert "villages" in next(s["error"] for s in statuses if s.get("error"))
-        req = {"mode": "sync", "seasons": 2, "seed": 3, "communication": "valley", "catches_visible": True,
+        req = {"seasons": 2, "seed": 3, "communication": "valley", "catches_visible": True,
                "llm": "scripted", "speed": "max",
                "population": {"elder": True, "elder_kind": "rule", "fishers": [
                    {"first_name": "Aldric", "hamlet": "Ostrel", "archetype": "taiseux", "experience": 20,

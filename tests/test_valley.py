@@ -376,4 +376,4 @@ def test_the_catalog_offers_the_new_settings():
     assert [c["id"] for c in cat["councils"]] == ["delegates", "all"]
     assert [m["id"] for m in cat["communications"]] == ["valley", "hamlet", "none"]
     # un seul mode de temps (docs/temps.md) : le menu n'en propose plus le choix
-    assert "modes" not in cat and cat["defaults"]["mode"] == "unique"
+    assert "modes" not in cat and "mode" not in cat["defaults"]

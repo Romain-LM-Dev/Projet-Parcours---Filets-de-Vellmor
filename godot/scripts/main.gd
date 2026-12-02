@@ -20,7 +20,7 @@ const SPEEDS := [0.0625, 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
 ## Noms lisibles des incidents (le moteur les publie sous leur nom technique).
 const INCIDENT_LABELS := {"out_of_role": "sortie de rôle", "unparseable": "réponse illisible", "no_response": "pas de réponse",
 	"quota": "quota du fournisseur", "invalid_value": "valeur invalide", "assistant_posture": "posture d'assistant",
-	"missed_window": "fenêtre ratée", "schema_violation": "schéma non respecté", "temporal_violation": "violation temporelle"}
+	"schema_violation": "schéma non respecté", "temporal_violation": "violation temporelle"}
 
 var ws            # ws_client.gd
 var world         # world_view.gd
@@ -28,7 +28,6 @@ var chart         # chart.gd
 var menu          # start_menu.gd
 var lbl_run: Label
 var lbl_subtitle: Label
-var lbl_clock: Label
 var lbl_status: Label
 var ind_labels := {}
 var feed: RichTextLabel
@@ -311,9 +310,6 @@ func _build_ui() -> void:
 	lbl_run = _label("en attente d'un run…", 12, "ui_bold", Art.MUTED)
 	lbl_run.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(lbl_run)
-	lbl_clock = _label("", 12, "ui_bold", Art.MUTED)     # l'horloge est sur la carte ; conservé pour compatibilité
-	lbl_clock.visible = false
-	top.add_child(lbl_clock)
 	var status_box := PanelContainer.new()
 	status_box.add_theme_stylebox_override("panel", _pad(Art.box(Art.PANEL_2, 14, Art.LINE, 1), 12, 4))
 	status_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -339,8 +335,7 @@ func _build_ui() -> void:
 	tr.add_child(VSeparator.new())
 	var l_speed := _label("VITESSE ×", 10, "ui_black", Art.MUTED)
 	l_speed.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	l_speed.tooltip_text = "Synchrone : rythme d'affichage. Asynchrone : le monde suit le temps réel à cette vitesse, " \
-		+ "donc une IA lente paraît moins lente quand on ralentit."
+	l_speed.tooltip_text = "Vitesse d'affichage : réfléchir ne prend pas de temps simulé, l'horloge du monde avance au rythme choisi."
 	tr.add_child(l_speed)
 	var speed_group := ButtonGroup.new()
 	for s in SPEEDS:
@@ -1086,14 +1081,8 @@ func _on_event(ev: Dictionary) -> void:
 			if a:
 				a["incidents"] = int(a["incidents"]) + 1
 			var itype := str(p.get("incident_type", ""))
-			if itype == "missed_window":
-				# anciens journaux seulement : le moteur unique ne perd plus de fenêtre
-				var gone := str(p.get("handled_by", "")).to_upper()
-				_feed(lab + _tag(gone, "#f39c4a") + " %s [color=#c9a07a]%s[/color]" % [_who(id), _esc(str(p.get("detail", "")))], [id])
-				_update_transport()
-			else:
-				_feed(lab + _tag("INCIDENT", "#f39c4a") + " [color=#c9a07a]%s · %s → %s[/color]" % [INCIDENT_LABELS.get(itype, itype),
-					_who(id), _esc(str(p.get("handled_by", "")))], [id])
+			_feed(lab + _tag("INCIDENT", "#f39c4a") + " [color=#c9a07a]%s · %s → %s[/color]" % [INCIDENT_LABELS.get(itype, itype),
+				_who(id), _esc(str(p.get("handled_by", "")))], [id])
 		"injection":
 			var it := str(p.get("injection_type", ""))
 			var prm: Dictionary = p.get("params", {})
@@ -1114,8 +1103,6 @@ func _on_event(ev: Dictionary) -> void:
 				"set_speed":
 					var v: Variant = prm.get("value")
 					_feed(lab + _tag("VITESSE", "#ffd166") + (" vitesse maximale" if v is String else " vitesse × %s" % _num(v)), [])
-				"set_mode":
-					_feed(lab + _tag("TEMPS", "#ffd166") + " changement de mode ignoré (un seul mode de temps)", [])
 				"stop":
 					_feed(lab + _tag("ARRÊT", "#ff6a5c") + " arrêt de la partie demandé", [])
 				_:
@@ -1205,7 +1192,7 @@ func _on_indicator(msg: Dictionary) -> void:
 
 func _reset(ev: Dictionary) -> void:
 	var p: Dictionary = ev.get("payload", {})
-	run = {"id": str(ev.get("run_id", "")), "mode": str(p.get("mode", "")), "capacity": float(p.get("lake", {}).get("capacity", 100)),
+	run = {"id": str(ev.get("run_id", "")), "capacity": float(p.get("lake", {}).get("capacity", 100)),
 		"replay": bool(ev.get("replay", false))}
 	agents.clear()
 	feed_lines.clear()
@@ -1635,7 +1622,6 @@ var _acc := 0.0
 
 
 func _process(delta: float) -> void:
-	lbl_clock.text = last_sim_label
 	_show_weather()
 	_acc += delta
 	if _acc >= 0.2:

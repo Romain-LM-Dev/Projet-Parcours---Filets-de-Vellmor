@@ -22,21 +22,6 @@
         "null"
       ]
     },
-    "mode": {
-      "enum": [
-        "unique",
-        "sync",
-        "async",
-        null
-      ]
-    },
-    "pending_mode": {
-      "enum": [
-        "sync",
-        "async",
-        null
-      ]
-    },
     "thinking": {
       "type": "array",
       "items": {

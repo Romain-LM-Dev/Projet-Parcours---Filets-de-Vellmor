@@ -10,7 +10,6 @@
         "pause",
         "resume",
         "set_speed",
-        "set_mode",
         "stop",
         "start_game",
         "new_game",

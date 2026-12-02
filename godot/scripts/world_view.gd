@@ -1372,9 +1372,7 @@ func on_event(ev: Dictionary) -> void:
 			else:
 				_mark(str(p.get("agent", "")), "promesse trahie", Art.ACCUSE, 8.0)
 		"incident":
-			# une fenêtre ratée (l'IA réfléchissait encore) se dit clairement : « réplique perdue », « sortie perdue »
-			var missed: bool = str(p.get("incident_type", "")) == "missed_window"
-			_mark(str(p.get("agent", "")), str(p.get("handled_by", "incident")) if missed else "incident", Art.INCIDENT, 4.0)
+			_mark(str(p.get("agent", "")), "incident", Art.INCIDENT, 4.0)
 		"run_end":
 			if str(p.get("reason", "")) == "extinction":
 				_banner("Le lac est à sec", "Plus un seul poisson : un lac vide ne se repeuple jamais", Art.ACCUSE)

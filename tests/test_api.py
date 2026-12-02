@@ -107,7 +107,7 @@ def test_commands_from_the_interface_are_forwarded_and_garbage_is_ignored():
         async with connect(url) as ws:
             await read_all(ws, 0.2)
             await ws.send(json.dumps({"type": "pause"}))
-            await ws.send(json.dumps({"type": "start_game", "config": {"mode": "sync"}}))
+            await ws.send(json.dumps({"type": "start_game", "config": {"seasons": 3}}))
             await ws.send("pas du json")
             await ws.send(json.dumps({"pas_de_type": 1}))
             await ws.send(json.dumps([1, 2]))
@@ -115,7 +115,7 @@ def test_commands_from_the_interface_are_forwarded_and_garbage_is_ignored():
             await asyncio.sleep(0.3)
         return commands
 
-    assert run_api(scenario) == [{"type": "pause"}, {"type": "start_game", "config": {"mode": "sync"}}]
+    assert run_api(scenario) == [{"type": "pause"}, {"type": "start_game", "config": {"seasons": 3}}]
 
 
 def test_a_failing_command_handler_does_not_drop_the_connection():
@@ -155,18 +155,18 @@ def test_the_engine_catalog_travels_with_its_status_and_replaces_the_default():
     async def scenario(api, url, commands):
         async with connect(url) as ws:
             await read_all(ws, 0.2)
-            api.push("status", {"state": "idle", "engine_id": "e1", "catalog": {"defaults": {"mode": "sync"}}})
-            api.push("status", {"state": "idle", "engine_id": "e1", "catalog": {"defaults": {"mode": "sync"}}})
+            api.push("status", {"state": "idle", "engine_id": "e1", "catalog": {"defaults": {"seasons": 3}}})
+            api.push("status", {"state": "idle", "engine_id": "e1", "catalog": {"defaults": {"seasons": 3}}})
             live = await read_all(ws, 0.3)
         async with connect(url) as late:
             joined = await read_all(late, 0.3)
         return live, joined
 
-    live, joined = run_api(scenario, catalog={"defaults": {"mode": "async"}})
+    live, joined = run_api(scenario, catalog={"defaults": {"seasons": 5}})
     assert [m["topic"] for m in live].count("catalog") == 1                  # inchangé la deuxième fois : pas renvoyé
-    assert next(m for m in live if m["topic"] == "catalog")["data"] == {"defaults": {"mode": "sync"}}
+    assert next(m for m in live if m["topic"] == "catalog")["data"] == {"defaults": {"seasons": 3}}
     assert all("catalog" not in m["data"] for m in live if m["topic"] == "status")      # l'état reste léger
-    assert joined[0]["topic"] == "catalog" and joined[0]["data"] == {"defaults": {"mode": "sync"}}
+    assert joined[0]["topic"] == "catalog" and joined[0]["data"] == {"defaults": {"seasons": 3}}
 
 
 # ---------------------------------------------------------------- le REST

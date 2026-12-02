@@ -42,7 +42,7 @@ def strip(ev):
     return {k: v for k, v in ev.items() if k not in ("processed_at", "wall_clock", "run_id", "event_id")}
 
 
-def test_sync_is_deterministic(tmp_path):
+def test_is_deterministic(tmp_path):
     a = asyncio.run(run_once(cfg_for(tmp_path), quiet=True, run_id="a"))
     b = asyncio.run(run_once(cfg_for(tmp_path), quiet=True, run_id="b"))
     ea = [strip(e) for e in events(tmp_path, a) if e["type"] != "llm_call"]

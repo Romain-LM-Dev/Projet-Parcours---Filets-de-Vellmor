@@ -10,13 +10,6 @@
         "type": "string"
       }
     },
-    "mode": {
-      "enum": [
-        "unique",
-        "sync",
-        "async"
-      ]
-    },
     "delegates": {
       "type": "object"
     }

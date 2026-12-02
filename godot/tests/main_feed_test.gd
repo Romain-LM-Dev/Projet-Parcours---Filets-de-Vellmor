@@ -36,7 +36,6 @@ func _initialize() -> void:
 			events.append(JSON.parse_string(line))
 	var absent_checked := 0
 	var bad_absent := 0
-	var missed := 0
 	var other_incidents := 0
 	var announced := ""
 	var rumor_decisions := 0
@@ -46,10 +45,7 @@ func _initialize() -> void:
 		var p: Dictionary = ev["payload"]
 		match ev["type"]:
 			"incident":
-				if p["incident_type"] == "missed_window":
-					missed += 1
-				else:
-					other_incidents += 1
+				other_incidents += 1
 			"injection":
 				if p["injection_type"] == "announcement":
 					announced = str(p["params"].get("text", ""))
@@ -72,8 +68,7 @@ func _initialize() -> void:
 	for l in m.feed_lines:
 		texts.append(plain(str(l["text"])))
 	var joined := "\n".join(PackedStringArray(texts))
-	check(missed == 0, "aucune fenêtre ratée : une IA lente est attendue, rien n'est perdu (%d)" % missed)
-	check("PERDUE" not in joined and "missed_window" not in joined, "ni « perdue » ni jargon dans le fil")
+	check("PERDUE" not in joined, "pas de « perdue » dans le fil")
 	check(announced != "" and "RUMEUR" in joined and ("« " + announced + " »") in joined, "l'annonce est écrite dans le fil : " + announced)
 	check("INJECTION announcement" not in joined, "l'annonce n'apparaît plus comme du JSON brut")
 	check(other_incidents == 0 or joined.count("INCIDENT") == other_incidents, "les autres incidents gardent la ligne « INCIDENT »")
@@ -210,5 +205,5 @@ func _initialize() -> void:
 	check(m.end_overlay.visible and m.end_title.text == "Partie terminée", "l'écran de fin s'affiche : " + m.end_title.text)
 	check("à sec" in m.end_text.text and "ne se repeuple jamais" in m.end_text.text, "l'écran de fin explique : " + m.end_text.text)
 
-	print("MAINFEEDTEST fails=%d lines=%d missed=%d" % [fails, texts.size(), missed])
+	print("MAINFEEDTEST fails=%d lines=%d" % [fails, texts.size()])
 	quit(1 if fails else 0)

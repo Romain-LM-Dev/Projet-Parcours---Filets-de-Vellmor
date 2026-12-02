@@ -120,14 +120,13 @@ fusionne ces couches, vérifie les bornes indiquées dans la colonne « Valeurs 
 | `time.assembly_day` | float | `25.75` | jour simulé | Ouverture de la veillée chez l'ancien (J25 18:00). |
 | `time.assembly_close_day` | float | `29.0` | jour simulé | Clôture de la veillée. |
 | `time.regrowth_day` | float | `29.9` | jour simulé | Repeuplement des lacs et bilan de la saison. |
-| `time.departure_spread_days` | [float, float] | `[0.0, 4.0]` | jours après l'ouverture, 0 ≤ min ≤ max | Intervalle où se tire le jour de départ de chaque pêcheur ; son plan de saison (et sa première sortie) a ce jour pour horizon. Ancien nom accepté : `async_offset_days`. |
+| `time.departure_spread_days` | [float, float] | `[0.0, 4.0]` | jours après l'ouverture, 0 ≤ min ≤ max | Intervalle où se tire le jour de départ de chaque pêcheur ; son plan de saison (et sa première sortie) a ce jour pour horizon. |
 | `time.speech_minutes` | float | `20` | minutes simulées | Durée d'une réplique à la veillée (une seule personne parle à la fois). |
 | `time.sim_hours_per_second` | float | `3` | heures simulées par s réelle | Rythme d'affichage à ×1. Ne règle que ce que montre l'interface : la latence d'un modèle n'a aucun effet sur le monde. |
 | `time.idle_speedup` | float ou `inf` | `40` | facteur | Accélération de l'horloge d'affichage entre deux échéances ; `inf` = saut direct. |
 | `time.fast` | bool | `false` | | Aucune attente d'affichage (parties répétées, tests). |
 
-Les clés `time.mode`, `time.wait_for_ai`, `time.ballot_lead_days` et `time.assembly_turn_gap_days` n'existent plus : elles
-sont acceptées et ignorées, avec un avertissement (il n'y a plus qu'un mode de temps, voir `docs/temps.md`).
+Les clés `time.mode`, `time.wait_for_ai`, `time.ballot_lead_days` et `time.assembly_turn_gap_days` ont disparu (il n'y a plus qu'un mode de temps, voir `docs/temps.md`).
 
 ### 1.8 `memory` et `rag` : mémoire des agents et recherche de contexte
 
@@ -242,20 +241,19 @@ Options communes à `serve` et `run` : `--config` (fichier YAML, défaut `config
 | | `--villages N` | | Nombre de villages proposé (= `population.villages`). |
 | | `--seasons N` | | Nombre de saisons proposé (= `run.seasons`). |
 | | `--seed N` | | Graine (= `run.seed`). |
-| | `--mode sync\|async` | | Ancienne option : elle écrit `time.mode`, qui est ignorée. |
 | | `--fast` | | `time.fast: true`. |
 | | `--llm ID` | `scripted` | Moteur d'IA présélectionné dans le menu : `scripted`, `ollama_fast`, `ollama_open`, `ollama`, `groq`. |
 | | `--no-ws` | | Ne pas ouvrir le pont WebSocket (avec Kafka, c'est le service `bridge` qui l'ouvre). |
 | | `--ws-port N` | `8765` | Port du pont WebSocket et de l'API. |
-| `run` | | | Lance une partie tout de suite, sans menu. Mêmes `--agents`, `--villages`, `--seasons`, `--seed`, `--mode`, `--fast`, `--ws-port`. |
+| `run` | | | Lance une partie tout de suite, sans menu. Mêmes `--agents`, `--villages`, `--seasons`, `--seed`, `--fast`, `--ws-port`. |
 | | `--ws` | | Ouvrir le pont WebSocket pour suivre la partie dans Godot. |
 | | `--no-linger` | | Avec `--ws` : quitter à la fin au lieu de laisser la scène consultable. |
 | | `--run-id ID` | généré | Nom du dossier de la partie dans `runs/`. |
 | `replay RUN_ID` | `--speed F` | `1.0` | Rejoue une partie enregistrée ; `0` = sans attente. Aussi `--ws`, `--ws-port`, `--no-linger`. |
 | `verify RUN_ID` | | | Vérifie le journal d'une partie : événements conformes aux schémas, numéros de séquence en ordre, temps simulé qui ne recule jamais, violations temporelles relevées par les indicateurs. |
-| `batch` | `--config` (répétable), `--runs N` | `5` | Joue `N` parties par configuration, sans attente d'affichage, et range chacune dans l'historique SQLite. Aussi `--set`, `--agents`, `--mode`, `--seasons`, `--db` (défaut `data/history.db`). |
+| `batch` | `--config` (répétable), `--runs N` | `5` | Joue `N` parties par configuration, sans attente d'affichage, et range chacune dans l'historique SQLite. Aussi `--set`, `--agents`, `--seasons`, `--db` (défaut `data/history.db`), `--bus local\|kafka` (avec `kafka`, attend le `run_end` du service d'indicateurs). |
 | `ingest [RUN_ID…]` | `--db`, `--pg [DSN]` | `data/history.db` | Range des parties passées dans l'historique SQLite, ou dans PostgreSQL avec `--pg` (sans adresse : `FILETS_PG_DSN` ou la configuration). |
-| `schemas` | | | Écrit les schémas JSON (enveloppe, commandes, état, chaque type d'événement) dans `schemas/*.v1.json`. |
+| `schemas` | | | Écrit les schémas JSON (enveloppe, commandes, état, chaque type d'événement) dans `schemas/*.v2.json` (sauf `envelope.v1.json`, `command.v1.json` et `status.v1.json`). |
 | `query [FICHIER.sql]` | `--db`, `--pg [DSN]` | `analysis/queries.sql` | Exécute les requêtes d'un fichier sur l'historique (pour PostgreSQL : `analysis/queries_pg.sql`). |
 | `retrieval RUN_ID` | `--sample N` | `20` | Évalue la qualité de la recherche de contexte sur une partie passée. |
 | `bench-reflexe RUN_ID` | `--limit N`, `--port N` | `0` (tout), `8765` | Compare le modèle réflexe et le grand modèle sur les invites d'une partie passée ; refuse de tourner si le salon répond sur ce port. |
@@ -427,7 +425,6 @@ Une veillée : le conseil de la vallée ou celle d'un village, avec ce qui s'y d
 | `stated` | `dictstrtuple` | `{id d'agent: (type, cible, valeur, portée de lac)}` | Ce que chacun a dit vouloir : sa proposition ou sa promesse de quota. Au vote de clôture, on le rapproche de la proposition la plus proche. |
 | `accused` | `list` | `[(instant, id de l'accusé)]` | Qui a été mis en cause pendant la veillée, et quand. |
 | `sanctions` | `dict` | `{id de motion: Sanction}` | Les motions soumises au vote. |
-| `mode` | `str` | `unique` | Ancien choix synchrone ou asynchrone, qui n'existe plus. Le champ vaut toujours `unique`. |
 | `delegates` | `bool` | `True` / `False` | Vrai pour le conseil des élus, faux quand tous les pêcheurs siègent. |
 | `closed` | `bool` | `True` / `False` | Vrai une fois la veillée clôturée. |
 | `label` | `str` | texte | Le nom de la veillée en mots (« conseil de la vallée », « village de X »). C'est une propriété calculée. |
@@ -1229,7 +1226,7 @@ Le corps de la requête `POST /api/commands` : une commande pour le moteur.
 | Variable | Type | Unité ou valeurs | Signification |
 |---|---|---|---|
 | `model_config` | `ConfigDict` | réglage pydantic | Accepte des champs en plus de `type` (`value`, `text`, `factor`, `config`) et fournit les exemples de la page `/docs`. |
-| `type` | `Literal` | `drought`, `set_communication`, `set_visibility`, `announcement`, `pause`, `resume`, `set_speed`, `set_mode`, `stop`, `start_game`, `new_game`, `generate_world` | La nature de la commande. Une autre valeur est refusée. |
+| `type` | `Literal` | `drought`, `set_communication`, `set_visibility`, `announcement`, `pause`, `resume`, `set_speed`, `stop`, `start_game`, `new_game`, `generate_world` | La nature de la commande. Une autre valeur est refusée. |
 
 #### `Accepted` · `filets/api.py:55`
 
@@ -1451,7 +1448,6 @@ Le module du catalogue envoyé au menu de démarrage : une seule source pour les
 | `SPEEDS` | `list` | multiplicateurs de vitesse (0,0625 à 16) | Les vitesses de jeu proposées. Les lentes laissent à une IA locale le temps de répondre. |
 | `LLM_OPTIONS` | `list` | liste de dicts `{id, label, config, async_speed, reflection, detail}` | Les moteurs d'IA proposés (`scripted`, `ollama_fast`, `ollama_open`, `ollama`, `groq`), avec leur fichier de configuration et la vitesse conseillée. |
 | `REFLECTIONS` | `list` | `rapide`, `adaptive`, `complete` | Les modes de réflexion des IA, avec leur description pour le menu. |
-| `MODES` | `list` | `unique`, `sync`, `async` | Les modes de temps connus. Elle ne sert plus qu'à valider d'anciennes demandes : le catalogue ne la publie plus. |
 | `COMMUNICATIONS` | `list` | `valley`, `hamlet`, `none` | Les formes de communication entre pêcheurs : conseil de la vallée, par village, interdite. |
 | `COUNCILS` | `list` | `delegates`, `all` | Qui va au conseil de la vallée : un élu par village, ou tous les pêcheurs. |
 | `FLEETS` | `list` | `petits`, `mixte`, `gros` | Les flottes de la vallée générée. Chacune donne la répartition des bateaux (`barque`, `chaloupe`, `cotre`), `mixte` suivant `population.boat_mix`. |
@@ -1477,7 +1473,7 @@ Scène principale : construit toute l'interface, reconstruit l'état du monde à
 | `Legend` | `Script` | constante, `legend.gd` | Le script de la légende. |
 | `StartMenu` | `Script` | constante, `start_menu.gd` | Le script du menu de démarrage. |
 | `SPEEDS` | `Array` | `[0.0625 … 16.0]` (facteurs de vitesse) | Les vitesses proposées par les boutons de la barre de pilotage. Un bouton « Max » s'y ajoute. |
-| `INCIDENT_LABELS` | `Dictionary` | `{nom technique: libellé français}` | Traduit les types d'incident du moteur (`out_of_role`, `quota`, `missed_window`…) pour le fil des interactions. |
+| `INCIDENT_LABELS` | `Dictionary` | `{nom technique: libellé français}` | Traduit les types d'incident du moteur (`out_of_role`, `quota`…) pour le fil des interactions. |
 | `BREACH_WORD` | `Dictionary` | `{type d'infraction: texte}` | Traduit les infractions aux règles (`quota`, `reserve`, `repos`, `sorties`, `bateau`) en texte lisible. |
 | `KPI_SUB` | `Dictionary` | `{clé de carte KPI: sous-titre}` | Le sous-titre par défaut de chaque carte d'indicateur. Il est remis en place au début d'un run. |
 | `lbl_run` | `Label` | texte | Étiquette en haut à droite de l'en-tête, avant l'état de connexion. Elle montre l'id du run, le nombre de pêcheurs et « REJEU » si c'est un rejeu. Avant cela : « en attente d'un run… ». |
