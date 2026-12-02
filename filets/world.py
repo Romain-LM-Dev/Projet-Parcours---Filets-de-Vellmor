@@ -1,4 +1,4 @@
-"""Le monde de FILETS et ses deux orchestrations du temps (C3, C4).
+"""Le monde de FILETS, mené par un seul ordonnanceur à événements (C3, C4 ; voir docs/temps.md).
 
 Calendrier d'une saison (jours simulés depuis le début de la saison, configurable) :
 

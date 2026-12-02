@@ -34,7 +34,7 @@ services:
     profiles: ["ui"]
     depends_on: [kafka]
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"   # comme les autres services : la machine locale seulement
     environment:
       KAFKA_CLUSTERS_0_NAME: filets
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092

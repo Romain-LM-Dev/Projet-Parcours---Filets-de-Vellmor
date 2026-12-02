@@ -33,7 +33,7 @@ def test_catalog_describes_the_new_options():
     ids = [o["id"] for o in cat["llm_options"]]
     assert ids == ["scripted", "ollama_fast", "ollama_open", "ollama", "groq"]
     assert all("config" not in o for o in cat["llm_options"])               # un détail d'implémentation, pas pour le menu
-    assert all(o["async_speed"] in SPEEDS for o in cat["llm_options"])      # une vitesse que le menu sait afficher
+    assert all(o["advised_speed"] in SPEEDS for o in cat["llm_options"])      # une vitesse que le menu sait afficher
     reflections = {r["id"] for r in cat["reflections"]}
     assert all(o["reflection"] in reflections for o in cat["llm_options"])  # une réflexion que le menu connaît
     assert {0.0625, 0.125, 0.25} <= set(cat["speeds"])                       # les vitesses lentes existent
@@ -47,7 +47,7 @@ def test_the_default_reflection_follows_the_preselected_engine():
 
 
 def test_slower_engines_are_advised_slower_worlds():
-    speed = {o["id"]: o["async_speed"] for o in LLM_OPTIONS}
+    speed = {o["id"]: o["advised_speed"] for o in LLM_OPTIONS}
     assert speed["scripted"] == 1.0
     assert speed["ollama"] < speed["ollama_fast"] < speed["groq"] <= speed["scripted"]
     assert speed["ollama_open"] == speed["ollama_fast"]      # les veillées, plus lentes que les réflexes, fixent le rythme

@@ -218,9 +218,9 @@ if (-not $godot -and (Test-Path $pathFile)) { $godot = (Get-Content $pathFile -T
 if (-not $godot) { $godot = (Get-Command godot*, Godot* -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
 if ($godot -and (Test-Path $godot)) { Ok "Godot : $godot" }
 else {
-    Warn 'Godot non trouvé. Télécharge la version 4.3+ « Standard » (pas .NET) sur https://godotengine.org/download/,'
+    Warn 'Godot non trouvé. Télécharge la version 4.7 « Standard » (pas .NET) sur https://godotengine.org/download/,'
     Warn 'dézippe-la, puis donne son chemin à l''installation :'
-    Warn '  .\install.ps1 -GodotPath "C:\Outils\Godot\Godot_v4.3-stable_win64.exe"'
+    Warn '  .\install.ps1 -GodotPath "C:\Outils\Godot\Godot_v4.7.2-stable_win64.exe"'
     Warn 'Sinon, ouvre godot\project.godot à la main depuis Godot (Importer, puis F5).'
 }
 

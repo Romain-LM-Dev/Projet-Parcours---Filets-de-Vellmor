@@ -8,7 +8,7 @@ Gemini, Mistral, GitHub Models) exposent une API compatible OpenAI
 * limite le débit par fournisseur (requêtes/minute) ;
 * réessaie sur 429/5xx avec attente exponentielle ;
 * comptabilise appels, tokens et latences (coût, E4) en publiant un événement `llm_call` ;
-* signale l'horloge qu'une réflexion est en cours (mode asynchrone).
+* signale qu'une réflexion est en cours (l'état du moteur dit qui réfléchit ; l'horloge l'attend).
 
 Le fournisseur `scripted` est un faux LLM (voir `scripted.py`) pour faire tourner la
 chaîne complète sans clé ni GPU. Il ne produit aucun résultat scientifique.

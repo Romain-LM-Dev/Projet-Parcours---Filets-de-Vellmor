@@ -46,8 +46,8 @@ def validate_request(req: dict) -> list[str]:
     if not isinstance(req, dict):
         return ["demande de partie invalide"]
     errs = []
-    if req.get("mode") not in [m["id"] for m in MODES]:
-        errs.append("mode inconnu (synchrone ou asynchrone)")
+    if "mode" in req and req["mode"] not in [m["id"] for m in MODES]:     # facultatif : un seul mode de temps (docs/temps.md)
+        errs.append("mode inconnu : il n'y a plus qu'un mode de temps (« unique »)")
     lo, hi = LIMITS["seasons"]
     if not isinstance(req.get("seasons"), int) or isinstance(req.get("seasons"), bool) or not lo <= req["seasons"] <= hi:
         errs.append(f"le nombre de saisons doit être un entier entre {lo} et {hi}")
@@ -446,7 +446,7 @@ class Engine:
             run_id = unique_run_id(cfg)
             llm = next(o for o in LLM_OPTIONS if o["id"] == request.get("llm", "scripted"))
             world = World(cfg, self.bus, run_id, engine_id=self.engine_id, lobby=True,
-                          advised_speed=None if llm["id"] == "scripted" else llm["async_speed"])
+                          advised_speed=None if llm["id"] == "scripted" else llm["advised_speed"])
         except GameRequestError as exc:
             self.error = str(exc)
             self.publish_status("idle")

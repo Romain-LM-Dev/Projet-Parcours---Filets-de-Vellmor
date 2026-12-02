@@ -1,12 +1,16 @@
 """Ligne de commande de FILETS.
 
     python -m filets serve    [--config ...] [--bus local|kafka] [--no-ws]   (salon : le menu de Godot lance la partie)
-    python -m filets run      [--config ...] [--agents N] [--mode sync|async] [--bus local|kafka] [--ws]
+    python -m filets run      [--config ...] [--agents N] [--bus local|kafka] [--ws]
     python -m filets replay   RUN_ID [--speed 4] [--ws] [--bus local|kafka]
     python -m filets verify   RUN_ID
     python -m filets batch    --config config/default.yaml --config config/baseline.yaml --runs 5
     python -m filets ingest   [RUN_ID ...]
     python -m filets schemas
+    python -m filets query    [fichier.sql] [--db …|--pg]          (requêtes d'analyse sur l'historique)
+    python -m filets retrieval RUN_ID [--sample N]                (qualité de la récupération de contexte)
+    python -m filets bench-reflexe RUN_ID [--limit N]             (banc du modèle de décision tev1)
+`--mode` est encore accepté et ignoré : un seul mode de temps (docs/temps.md).
 """
 from __future__ import annotations
 

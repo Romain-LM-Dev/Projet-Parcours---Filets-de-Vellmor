@@ -34,7 +34,7 @@ ou de la règle de son archétype.
 | **Service `store`** (`filets/services/store.py`) | processus Python séparé | `start.ps1`, une fenêtre PowerShell | aucun |
 | **Service `bridge`** (`filets/services/bridge.py`) | processus Python séparé | `start.ps1`, une fenêtre PowerShell | 8765 |
 | **Kafka** (`apache/kafka:3.8.0`, mode KRaft, un nœud, conteneur `filets-kafka`) | Docker | `docker compose up -d` | **19092** sur `127.0.0.1` (le 29092 reste dans le réseau Docker) |
-| **Kafka UI** (`provectuslabs/kafka-ui`, profil `ui`) | Docker | `docker compose --profile ui up -d` (option `-Ui`) | **8080** |
+| **Kafka UI** (`provectuslabs/kafka-ui`, profil `ui`) | Docker | `docker compose --profile ui up -d` (option `-Ui`) | **8080** sur `127.0.0.1` |
 | **PostgreSQL 17 + pgvector** (`pgvector/pgvector:pg17`, conteneur `filets-postgres`, profil `data`) | Docker | `docker compose --profile data up -d postgres objects` | **19432** sur `127.0.0.1` |
 | **Stockage objet MinIO** (image Chainguard, conteneur `filets-objects`, profil `data`) | Docker | idem | **19000** (API S3) et **19001** (console), sur `127.0.0.1` |
 | **Ollama** : modèles de langage, modèle de décision `tev1`, plongements | application locale | `start.ps1` lance `ollama serve` s'il ne répond pas | **11434** |
@@ -271,8 +271,7 @@ flowchart TD
 Options principales : `-Light` (moteur seul, faux LLM, ni Docker ni Ollama : le moteur ouvre alors l'API lui-même), `-Kafka`,
 `-Ollama`, `-Data` (utiles avec `-Light`), `-OllamaProfile`, `-NoGodot`, `-NoEngine` (relance services et Godot sans toucher au
 moteur), `-Ui`, `-Auto` (partie immédiate, `python -m filets run`, sans menu), `-Config`, `-Agents`, `-Villages`, `-Seasons`,
-`-GodotPath`, et `-Extra` pour des arguments du moteur (`--set …`). Le paramètre `-Mode` existe encore et est transmis à
-`--mode`, mais le moteur l'ignore. Détail : [uml/dictionnaire.md](uml/dictionnaire.md#23-startps1-et-startcmd).
+`-GodotPath`, et `-Extra` pour des arguments du moteur (`--set …`). Détail : [uml/dictionnaire.md](uml/dictionnaire.md#23-startps1-et-startcmd).
 
 ### Arrêt : `stop.ps1`
 

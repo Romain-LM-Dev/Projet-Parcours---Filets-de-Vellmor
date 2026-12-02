@@ -1,4 +1,4 @@
-## Client WebSocket vers le pont FILETS (ws_bridge.py).
+## Client WebSocket vers l'API de FILETS (filets/api.py : dans le moteur, ou dans le service bridge avec Kafka).
 ## Reçoit {"topic": ..., "data": ...}, envoie les commandes d'injection en JSON.
 extends Node
 

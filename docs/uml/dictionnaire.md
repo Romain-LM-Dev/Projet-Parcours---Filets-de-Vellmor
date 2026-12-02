@@ -270,7 +270,7 @@ Options communes à `serve` et `run` : `--config` (fichier YAML, défaut `config
 | `-NoGodot`, `-NoEngine` | Ne lance pas Godot ; ne lance pas le moteur (il tourne déjà : services et Godot se rattachent à la partie en cours). |
 | `-Ui` | Avec Kafka : l'interface web Kafka UI sur `http://localhost:8080`. |
 | `-Auto` | Lance une partie tout de suite, sans menu (`python -m filets run`). |
-| `-Agents`, `-Villages`, `-Seasons`, `-Mode` | Composition et durée proposées par le menu (mêmes sens que les options de `serve`). |
+| `-Agents`, `-Villages`, `-Seasons` | Composition et durée proposées par le menu (mêmes sens que les options de `serve`). |
 | `-Config FICHIER` | Configuration de base. |
 | `-GodotPath CHEMIN` | Exécutable Godot. |
 | `-Extra …` | Arguments passés tels quels au moteur, par exemple `--set time.sim_hours_per_second=1`. |

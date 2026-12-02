@@ -27,31 +27,31 @@ LIMITS = {
     "assembly_rounds": [1, 3],       # tours de parole par veillée
 }
 
-# Les vitesses lentes comptent : en asynchrone, le temps du monde suit le temps réel, et une IA locale qui réfléchit
-# 30 s agit alors 30 s plus tard dans le monde. Ralentir le monde laisse à l'IA le temps de répondre.
+# Vitesses d'affichage proposées (heures simulées par seconde × vitesse). Réfléchir ne prend pas de temps simulé :
+# l'horloge attend les IA, la vitesse ne change que le rythme de ce qu'on voit (docs/temps.md).
 SPEEDS = [0.0625, 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
 
 # Moteurs d'IA proposés dans le menu : chacun renvoie à un fichier de `config/` qui définit les niveaux de modèle.
-# `async_speed` : vitesse de départ conseillée en mode asynchrone avec ce moteur (voir `SPEEDS`).
+# `advised_speed` : vitesse d'affichage conseillée avec ce moteur, publiée dans l'état du moteur (voir `SPEEDS`).
 # `reflection` : réflexion proposée avec ce moteur, tant que le joueur n'a pas choisi la sienne (voir `REFLECTIONS`).
 LLM_OPTIONS = [
-    {"id": "scripted", "label": "Faux LLM (test)", "config": None, "async_speed": 1.0, "reflection": "rapide",
+    {"id": "scripted", "label": "Faux LLM (test)", "config": None, "advised_speed": 1.0, "reflection": "rapide",
      "detail": "Réponses à règles bruitées, sans IA : pour essayer le jeu. Aucun résultat scientifique. "
                "Il réagit aux annonces par des phrases toutes faites."},
-    {"id": "ollama_fast", "label": "Ollama · rapide (3B + 1,5B)", "config": "config/ollama_fast.yaml", "async_speed": 0.25,
+    {"id": "ollama_fast", "label": "Ollama · rapide (3B + 1,5B)", "config": "config/ollama_fast.yaml", "advised_speed": 0.25,
      "reflection": "rapide",
      "detail": "Qwen 2.5 sur votre machine, réglé pour la vitesse : grand modèle 3B, petit 1,5B. Les deux tiennent "
                "ensemble dans 6 Go de mémoire graphique, sans échange. Recommandé."},
     {"id": "ollama_open", "label": "Ollama · rapide + réflexes open", "config": "config/ollama_open.yaml",
-     "async_speed": 0.25, "reflection": "adaptive",
+     "advised_speed": 0.25, "reflection": "adaptive",
      "detail": "Qwen 2.5 (3B + 1,5B) réfléchit et parle ; les prises de routine et les bulletins de vote vont à un modèle "
                "de décision open de 0,8B (tev1, Ollama 0.40.4 ou plus) qui choisit parmi des options en un ou deux tokens. "
                "Moins de calcul pour les choix simples, Qwen garde ce qui demande de réfléchir."},
-    {"id": "ollama", "label": "Ollama · qualité (7B + 1,5B)", "config": "config/ollama.yaml", "async_speed": 0.125,
+    {"id": "ollama", "label": "Ollama · qualité (7B + 1,5B)", "config": "config/ollama.yaml", "advised_speed": 0.125,
      "reflection": "rapide",
      "detail": "Qwen 2.5 sur votre machine : grand modèle 7B, petit 1,5B. Sur une carte de 6 Go ils ne tiennent pas "
                "ensemble : chaque passage de l'un à l'autre coûte une trentaine de secondes. Lent."},
-    {"id": "groq", "label": "Groq (API gratuite)", "config": "config/groq.yaml", "async_speed": 0.5, "reflection": "rapide",
+    {"id": "groq", "label": "Groq (API gratuite)", "config": "config/groq.yaml", "advised_speed": 0.5, "reflection": "rapide",
      "detail": "Grand modèle sur Groq (clé GROQ_API_KEY requise), petit modèle sur Ollama."},
 ]
 
@@ -68,6 +68,7 @@ REFLECTIONS = [
 
 # Un seul mode de temps (docs/temps.md) : la liste ne sert plus qu'à valider la demande (« sync » et « async » : anciennes
 # demandes, ignorées) ; le catalogue ne la publie plus.
+# un seul mode de temps ; « sync » et « async » restent acceptés (anciennes demandes, anciens journaux) et sont ignorés
 MODES = [{"id": "unique", "label": "Unique"}, {"id": "sync", "label": "Synchrone"}, {"id": "async", "label": "Asynchrone"}]
 
 COMMUNICATIONS = [

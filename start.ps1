@@ -4,8 +4,8 @@
   objet, Godot, et le moteur en « salon ».
 
 .DESCRIPTION
-  Le moteur ouvre un salon et attend : on règle la partie (mode, saisons, pêcheurs, moteur d'IA…) dans le menu de démarrage
-  de Godot, puis on la lance quand on veut. Pause, vitesse, changement de mode et arrêt se pilotent depuis la barre du haut
+  Le moteur ouvre un salon et attend : on règle la partie (saisons, pêcheurs, moteur d'IA…) dans le menu de démarrage
+  de Godot, puis on la lance quand on veut. Pause, vitesse et arrêt se pilotent depuis la barre du haut
   de Godot.
 
   Sans option :
@@ -31,7 +31,6 @@
                       est en cours) ; relance les services Kafka et Godot, qui se rattachent à la partie en cours.
 .PARAMETER Ui         Avec -Kafka : ajoute l'interface web Kafka UI sur http://localhost:8080.
 .PARAMETER Auto       Lance une partie immédiatement, sans passer par le menu.
-.PARAMETER Mode       sync ou async : mode proposé par défaut dans le menu (ou utilisé avec -Auto).
 .PARAMETER Agents     Nombre de pêcheurs de la composition de base.
 .PARAMETER Villages   Nombre de villages de la composition de base (1 à 8) : la vallée est générée d'après eux, les pêcheurs et la graine.
 .PARAMETER Seasons    Nombre de saisons proposé par défaut.
@@ -43,8 +42,8 @@
   .\start.ps1                       # tout
   .\start.ps1 -Light                # le moteur seul, faux LLM, sans Docker
   .\start.ps1 -OllamaProfile fast   # sans tev1
-  .\start.ps1 -Mode async -Agents 12
-  .\start.ps1 -Auto -Mode sync -Seasons 5
+  .\start.ps1 -Agents 12
+  .\start.ps1 -Auto -Seasons 5
 #>
 [CmdletBinding(PositionalBinding = $false)]   # sans cela, « --set x=y » serait lié à -Config au lieu d'aller dans -Extra
 param(
@@ -57,7 +56,6 @@ param(
     [switch]$NoEngine,
     [switch]$Ui,
     [switch]$Auto,
-    [ValidateSet('sync', 'async')][string]$Mode = 'sync',
     [string]$Config,
     [int]$Agents,
     [int]$Villages,
@@ -256,12 +254,12 @@ if ($NoEngine) {
 if ($Auto) {
     Step 'Partie immédiate (sans menu)'
     if (-not $Config) { $Config = if ($Ollama) { $OllamaConfig } else { 'config/default.yaml' } }
-    $engineArgs = @('-m', 'filets', 'run', '--config', $Config, '--mode', $Mode)
+    $engineArgs = @('-m', 'filets', 'run', '--config', $Config)
     if ($Kafka) { $engineArgs += @('--bus', 'kafka') } else { $engineArgs += '--ws' }
 } else {
     Step 'Moteur (salon)'
     if (-not $Config) { $Config = 'config/default.yaml' }
-    $engineArgs = @('-m', 'filets', 'serve', '--config', $Config, '--mode', $Mode)
+    $engineArgs = @('-m', 'filets', 'serve', '--config', $Config)
     if ($Kafka)  { $engineArgs += @('--bus', 'kafka') }
     if ($Ollama) { $engineArgs += @('--llm', $OllamaLlm) }
 }
