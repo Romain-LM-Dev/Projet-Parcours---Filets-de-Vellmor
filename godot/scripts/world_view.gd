@@ -1965,7 +1965,12 @@ func _draw_salon(ci: CanvasItem) -> void:
 		var sp := _seat(str(id))
 		_ellipse(ci, sp + Vector2(0, 18), Vector2(26, 11), Color(Color("#2a1a12"), 0.55))
 		_ellipse(ci, sp + Vector2(0, 15), Vector2(24, 10), Color(Color("#b0823f"), 0.9))
-	ci.draw_string(Art.font("title"), Vector2(r.position.x, r.position.y + 40), "Veillée chez Maître Oswin",
+	var title := "Veillée chez Maître Oswin"
+	# une veillée de village sans l'ancien : « Veillée d'Ostrel », « Veillée de Tilque »
+	if salon_scope.begins_with("hamlet:") and not salon_ids.any(func(x): return agents.has(str(x)) and str(agents[str(x)]["info"].get("role", "")) == "ancien"):
+		var vil := salon_scope.substr(7)
+		title = "Veillée " + ("d'" if "AEIOUYÂÉÈÊÎÔÛ".contains(vil.left(1).to_upper()) else "de ") + vil
+	ci.draw_string(Art.font("title"), Vector2(r.position.x, r.position.y + 40), title,
 		HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 24, Color("#f3dca8"))
 	ci.draw_string(Art.font("title_italic"), Vector2(r.position.x, r.position.y + 62),
 		"« La parole se donne le soir, le poisson se prend le matin. »", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14,

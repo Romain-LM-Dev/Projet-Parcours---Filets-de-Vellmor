@@ -1044,7 +1044,7 @@ func _on_event(ev: Dictionary) -> void:
 					who_sits.append("%s (%s)" % [_who(str(p["delegates"][h])), str(h)])
 				_feed("\n" + lab + _tag("CONSEIL", "#7f95ff") + " le conseil de la vallée se réunit : " + ", ".join(who_sits) + "  [color=#6f7896](les autres villageois n'y vont pas)[/color]", [])
 			else:
-				_feed("\n" + lab + _tag("VEILLÉE", "#7f95ff") + " [b]%s[/b] se réunit" % _scope(_assembly_of(p)).capitalize(), [])
+				_feed("\n" + lab + _tag("VEILLÉE", "#7f95ff") + " [b]%s[/b] se réunit" % _cap(_scope(_assembly_of(p))), [])
 		"narration":
 			var season := int(p.get("season", 0))
 			var how := "" if str(p.get("source", "")) != "faits" else "  [color=#6f7896][font_size=11](d'après les faits)[/font_size][/color]"
@@ -1362,7 +1362,7 @@ func _render_rules() -> void:
 	var order: Array = scopes.keys()
 	order.sort_custom(func(a, b): return _scope_rank(a) < _scope_rank(b))   # tri non stable : l'ordre interne d'un rang est libre
 	for sc in order:
-		s += "[color=#e2bd6a]%s[/color]\n" % _scope(sc).capitalize()
+		s += "[color=#e2bd6a]%s[/color]\n" % _cap(_scope(sc))
 		for n in scopes[sc]:
 			s += "   %s · %s\n" % [_esc(_rule_text(n)), "sans échéance" if n.get("until_season") == null
 				else "jusqu'à la saison %d" % int(n["until_season"])]
@@ -1656,6 +1656,11 @@ func _scope(s: String) -> String:
 		var l := s.substr(5)
 		return str(lake_labels.get(l, "lac de " + l))
 	return "toute la vallée" if s == "valley" else ("village " + _de(s.substr(7)) if s.begins_with("hamlet:") else s)
+
+
+## Une majuscule à la première lettre seulement (`capitalize()` en met à chaque mot : « Village D'ostrel »).
+func _cap(s: String) -> String:
+	return s.left(1).to_upper() + s.substr(1)
 
 
 ## « d'Ostrel », « de Bramois » : la préposition devant un nom de village (élision devant une voyelle).
