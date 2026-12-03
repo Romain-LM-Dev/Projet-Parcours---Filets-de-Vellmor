@@ -220,7 +220,7 @@ Validée le 2 décembre 2026. En mode `valley` (conseil des élus), rien ne chan
 
 ## P1 — Avec plusieurs lacs, les réponses sont coupées et le réflexe reprend la main
 
-- [ ] Corrigé et vérifié
+- [x] Corrigé et vérifié — commit `c329b1c` ; partie réelle `verif-village` (mode village, 3 lacs, 12 pêcheurs en 4 villages de 3, 4 saisons, Qwen + tev1, lancée par `batch --bus kafka`) : aucune réponse coupée (22 à la vérification précédente, 114 dans la partie d'origine).
 
 **Gravité : haute.** C'est la principale source des « reprises par réflexe ».
 
@@ -322,7 +322,7 @@ ramenés à leur plafond depuis une valeur absurde disparaissent presque.
 
 ## P4 — Les veillées de village ne s'affichent pas dans Godot (essai à 3 lacs)
 
-- [ ] Corrigé et vérifié
+- [x] Corrigé et vérifié — commits `18194d9`, `4a13c81` ; capture du rejeu de `verif-village` : la veillée de village s'ouvre dans sa scène, avec un bouton par village en veillée et l'étoile de l'élu.
 
 **Gravité : haute pour la démonstration.** C'est ce qu'on a vu à l'écran pendant l'essai à 3 lacs.
 
@@ -359,7 +359,7 @@ pouvoir ouvrir la veillée d'un village et lire ses répliques, avec le village 
 
 ## P5 — Dans les veillées de village, une ou deux voix décident des règles et des exclusions
 
-- [ ] Corrigé et vérifié
+- [x] Corrigé et vérifié — commits `408a5d5`, `439ec8f`, `cb0d18a`, `8b20143` ; partie réelle `verif-village` (mode village, 3 lacs, 12 pêcheurs en 4 villages de 3, 4 saisons, Qwen + tev1, lancée par `batch --bus kafka`) : 16 élections, 16 relais de l'ancien (64 faits), 35 faits rapportés par les élus, 25 rencontres (15 sur un lac, 10 au marché), 1 doute envers un élu ; toutes les règles à la portée du village, aucune adoptée par une seule voix. Les exclusions par rive ne sont vérifiées que par les tests : aucune exclusion n'a été votée dans la partie.
 
 **Gravité : haute pour le sens de l'expérience.**
 
@@ -411,7 +411,7 @@ voix, et aucune exclusion votée hors de la portée de la veillée.
 
 ## P6 — La relance « réplique déjà dite » fait fuiter les autres veillées et coûte des appels
 
-- [ ] Corrigé et vérifié
+- [x] Corrigé et vérifié — commit `439ec8f` ; partie réelle `verif-village` (mode village, 3 lacs, 12 pêcheurs en 4 villages de 3, 4 saisons, Qwen + tev1, lancée par `batch --bus kafka`) : les 17 relances citent toutes une réplique de la même veillée.
 
 **Gravité : moyenne.** Le défaut d'information est réel en mode `hamlet`.
 
@@ -459,7 +459,7 @@ le modèle et le nombre de jetons. Le même format que `s1_calls.jsonl` permettr
 
 ## P8 — `batch --bus kafka` dépend de services lancés à la main
 
-- [ ] Corrigé et vérifié
+- [x] Corrigé et vérifié — commit `a0cd38e` ; partie réelle `verif-village` (mode village, 3 lacs, 12 pêcheurs en 4 villages de 3, 4 saisons, Qwen + tev1, lancée par `batch --bus kafka`) : le batch a lancé indicators et store, les 3 141 événements sont tous archivés, puis il les a arrêtés.
 
 **Gravité : basse** (outillage).
 
@@ -474,7 +474,7 @@ tout de suite avec la commande à lancer. Autre possibilité : lancer les servic
 
 ## P9 — Avertissements Kafka des consommateurs (`store`, `bridge`)
 
-- [ ] Analysé
+- [x] Analysé — partie réelle `verif-village` (mode village, 3 lacs, 12 pêcheurs en 4 villages de 3, 4 saisons, Qwen + tev1, lancée par `batch --bus kafka`) : aucune alerte Kafka en 45 min sans tests en parallèle ; celles du 2 décembre venaient de la charge des tests de l'autre session.
 
 **Gravité : basse.** Aucune perte n'a été constatée.
 
@@ -492,7 +492,7 @@ suivre le retard (lag) des groupes dans Kafka UI.
 
 ## P10 — Pendant un batch, les boutons de pilotage de Godot ne font rien, sans le dire
 
-- [ ] Corrigé et vérifié
+- [ ] Corrigé et vérifié — corrigé (commit `41400ed`) et testé ; pas encore vu à l'écran pendant un batch.
 
 **Gravité : basse.**
 
@@ -539,8 +539,8 @@ explication.
 
 ## P12 — L'équilibre des lacs : surtout tenu par le moteur et ses réglages, pas par les IA
 
-- [ ] Décidé
-- [ ] Réglé et vérifié
+- [x] Décidé — plafond à 0,8 par défaut, indicateurs de retenue, interrupteur du repère des anciens ; scénario « exigeant » écarté.
+- [x] Réglé et vérifié — commit `c329b1c` ; partie réelle `verif-village` (mode village, 3 lacs, 12 pêcheurs en 4 villages de 3, 4 saisons, Qwen + tev1, lancée par `batch --bus kafka`) : l'équilibre ne tient plus tout seul. Les IA visent leur plafond (`plans_at_cap` de 56 % à 100 % selon la saison) et pêchent au-dessus du rendement durable (`harvest_msy` de 1,81 à 1,07) ; stock final à 62 % en 4 saisons. L'issue dépend désormais de leurs choix (partie non comparable telle quelle aux parties du 2 décembre : autre composition, 4 saisons).
 
 **Gravité : haute pour ce que l'expérience peut montrer.** Si l'effondrement est impossible, la bonne gestion du lac ne
 dit rien des IA.
