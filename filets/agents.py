@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from . import prompts, routing
 from .llm import detect_drift, extract_json, to_number
 from .memory import MemoryStore
-from .policies import at_lake, catch_rule, declare_outing, declare_rule, elect_rule, lake_choice_rule, outing_rule, relay_rule, rule_choices, speak_rule, trust_rule
+from .policies import at_lake, catch_rule, declare_outing, declare_rule, elect_rule, lake_choice_rule, outing_rule, encounter_rule, relay_rule, rule_choices, speak_rule, trust_rule
 from .rules import DUREES, LONG_H, quand_hours
 from .profiles import Profile
 
@@ -442,7 +442,8 @@ async def speak(world, agent: Agent, assembly, rnd: int, horizon: float) -> Outc
             world.incident(agent.id, "invalid_value", "message : nom de champ ou gabarit recopié",
                            "silence" if again else "règle de repli", res.call_id)
             return None, None
-        return data, (world.repeated_line(said) if data is not None and said and world.real_model(res.tier) else None)
+        prop = world.read_proposal(data, agent) if data is not None else None
+        return data, (world.repeated_line(said, agent, prop and prop[:2]) if data is not None and said and world.real_model(res.tier) else None)
     data, old = vet(data, res, False)
     if old is not None:
         # il redit ce qui a déjà été dit : UNE seconde demande, avec sa réponse et ce qu'on lui reproche ; sinon il se tait
@@ -555,6 +556,23 @@ async def ballot_election(world, voter: Agent, candidates: list[Agent], season: 
                                 system_one=prompts.election_system_one(voter.profile, items, situation, world.village_mode))
     vote = str((data or {}).get("vote", "")).strip().upper()
     return vote if vote in ids else None
+
+
+async def contact_say(world, agent: Agent, other: Agent, place: str, items: dict) -> str | None:
+    """Une rencontre entre villages (sur le lac, ou au marché) : ce que `agent` dit à `other` : l'identifiant d'un fait d'ordre public qu'il
+    connaît ou d'une chose qu'il a vue lui-même (`items`), ou None (il se tait). Une courte question à son modèle (système 2) ; un
+    agent à règles suit son archétype (`policies.encounter_rule`). Sans rien à dire, aucun appel."""
+    if not items:
+        return None
+    if world.policy_voter(agent):
+        facts = [(i, world.facts[i]["subject"]) for i in items if i in world.facts]
+        return encounter_rule(agent.archetype, facts, [i for i in items if i not in world.facts], agent.id)
+    data, _, _ = await _ask_llm(world, agent, "contact", prompts.contact_messages(agent.profile, other, place,
+                                                                                {i: t[0] for i, t in items.items()}),
+                                {"round": 95}, "S2", schema=prompts.contact_schema(list(items)),
+                                max_tokens=prompts.CONTACT_MAX_TOKENS, handled="il ne dit rien")
+    pick = str((data or {}).get("dire") or "").strip().upper()
+    return pick if pick in items else None
 
 
 async def debrief_villager(world, agent: Agent, asm) -> None:

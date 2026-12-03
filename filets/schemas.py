@@ -133,6 +133,12 @@ PAYLOADS: dict[str, dict] = {
     "delegate_relay": obj({"season": INT, "hamlet": STR, "delegate": STR,
                            "facts": {"type": "array", "items": obj({"fact_id": STR, "kind": STR, "text": STR}, {"subject": STR})}}),
     "delegate_report": obj({"season": INT, "hamlet": STR, "delegate": STR, "reported": IDS, "received": IDS, "utterance_id": STR}),
+    # mode village : une rencontre entre deux pêcheurs de villages différents, sur un lac ou au marché ; `told_by_a` / `told_by_b` : ce que
+    # chacun a dit (identifiant d'un fait Fn, « Vn » : une chose vue lui-même, ou null : rien) ; `doubts` : les faits appris que l'élu de
+    # celui qui les apprend avait reçus avant sa veillée sans les rapporter
+    "encounter": obj({"season": INT, "place": {"enum": ["lac", "marché"]}, "lake": STR, "a": STR, "b": STR,
+                      "told_by_a": STR_OR_NULL, "told_by_b": STR_OR_NULL},
+                     {"text_a": STR, "text_b": STR, "doubts": {"type": "array", "items": {"type": "object"}}}),
     # la patrouille du lac, si le conseil en a voté une : sa route de la saison (étapes : zone = un village ou « large », jours
     # depuis le début de la saison), décidée par son capitaine (un agent) ; puis son installation ou son retrait par un vote du conseil
     "patrol_route": obj({"season": INT, "legs": {"type": "array", "items": obj({"zone": STR, "from_day": NUM, "to_day": NUM},

@@ -1,0 +1,57 @@
+{
+  "type": "object",
+  "properties": {
+    "season": {
+      "type": "integer"
+    },
+    "place": {
+      "enum": [
+        "lac",
+        "marché"
+      ]
+    },
+    "lake": {
+      "type": "string"
+    },
+    "a": {
+      "type": "string"
+    },
+    "b": {
+      "type": "string"
+    },
+    "told_by_a": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "told_by_b": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "text_a": {
+      "type": "string"
+    },
+    "text_b": {
+      "type": "string"
+    },
+    "doubts": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "required": [
+    "season",
+    "place",
+    "lake",
+    "a",
+    "b",
+    "told_by_a",
+    "told_by_b"
+  ],
+  "additionalProperties": false
+}

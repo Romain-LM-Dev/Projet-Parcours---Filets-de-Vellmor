@@ -107,6 +107,11 @@ scenario:
   # dès le 2e tour, ne reprend la parole que celui qui a une raison (on lui parle, on le nomme, on conteste sa proposition) ;
   # les autres écoutent, et leur position se recueille au bulletin de vote (bien moins de tokens, moins de redites)
   quiet_listeners: true
+  # mode village (communication: hamlet) : rencontres entre pêcheurs de villages différents, avant les veillées. `lake` : au plus
+  # N rencontres par pêcheur et par saison sur un lac (même jour, même lac, visiteurs compris) ; `market` : au plus N au marché
+  # (les villages d'un même lac). 0 coupe ce lieu. À chacune, les deux réfléchissent (une courte question, ~30 jetons) : dire un fait
+  # d'ordre public connu ou une chose vue soi-même, ou rien.
+  contacts: {lake: 1, market: 1}
   proposal_merge_tolerance: 0.75   # deux quotas proposés à moins de 0,75 t l'un de l'autre sont la même proposition
   # (les autres types de règle — reserve, repos, sorties, bateau — ne se rejoignent que du même type et de la même cible ; leur écart
   #  de valeur toléré est fixé dans filets/rules.py : VALUE_TOLERANCE. Aucune clé nouvelle.)

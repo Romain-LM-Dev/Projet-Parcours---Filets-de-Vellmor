@@ -362,11 +362,37 @@ def rule_types_help(obs: dict, brief: bool = False) -> str:
     if len(boats) >= 2:
         lines.append("- bateau : taille maximale des bateaux, les plus gros ne ramènent que la cale permise. Valeur = "
                      + ", ".join(f"{i + 1} pour la {b}" for i, b in enumerate(boats[:-1])) + ". Ex. \"bateau\", 1. Contre les gros bateaux.")
+    if obs.get("village_rules"):
+        # une veillée de village ne vote que pour son village : ses pêcheurs, où qu'ils pêchent, et sa rive pour tous ceux qui y pêchent
+        mine = obs.get("own_zone") or "ton village"
+        lines[0] += (f" Une règle de ta veillée vaut pour les pêcheurs de {mine}, où qu'ils pêchent, et sur la rive de {mine} pour tous "
+                     "ceux qui y pêchent ; elle ne vaut ni pour tout le lac ni pour le large.")
+        lines[2] = (f"- reserve : ta rive ({mine}) interdite de pêche, aux tiens comme aux visiteurs. Valeur = nombre de saisons, "
+                    f"cible = \"{mine}\". Ex. \"reserve\", 2, \"{mine}\". Pour un coin trop pêché.")
+        del lines[3]                    # (pas de repos : fermer un lac entier n'est pas à la portée d'une veillée de village)
     if obs.get("hot_line"):
         lines.append(obs["hot_line"])
     if brief:
         lines = [lines[0]] + [ln.split(". Pour")[0].split(". Contre")[0] for ln in lines[1:]]
     return "\n".join(lines) + "\n"
+
+
+# Une rencontre entre villages : une courte question, une réponse brève.
+CONTACT_MAX_TOKENS = 30
+
+
+def contact_schema(ids: list[str]) -> dict:
+    return {"type": "object", "properties": {"dire": {"enum": list(ids) + [None]}}, "required": ["dire"], "additionalProperties": False}
+
+
+def contact_messages(p, other, where: str, items: dict[str, str]) -> list[dict]:
+    who = f"Tu es {p.name}, {p.archetype_label}, du village de {p.hamlet}. {p.traits} Réponds uniquement par un objet JSON."
+    body = (f"{where}, tu croises {other.profile.name}, du village de {other.profile.hamlet}. Vous échangez quelques mots. Tu peux lui dire "
+            "UN des faits ci-dessous (un fait d'ordre public que tu connais, ou une chose que tu as vue toi-même), ou rien. Ce que tu ne "
+            "sais pas, tes soupçons sans preuve et ce que d'autres t'ont confié restent chez toi.\n"
+            + "\n".join(f"- {i} : {t}" for i, t in items.items())
+            + "\nQue lui dis-tu ? Réponds en JSON : {\"dire\": \"<identifiant>\"} ou {\"dire\": null}.")
+    return [{"role": "system", "content": who}, {"role": "user", "content": body}]
 
 
 def trust_word(v: float) -> str:
@@ -624,6 +650,8 @@ def catch_messages(p, obs: dict, capacity: float, brief: bool = False, plan: boo
             "un voisin peut voir ta barque partir" + (", et la patrouille du lac peut te croiser (on ne sait pas où elle passera)"
                                                       if obs.get("patrol") else "") + ". "
             "Pris, tu perdrais encore la confiance des autres ; à quai, tu peux espérer la regagner.\n"
+            + (f"Mais les veillées de {', '.join(obs['open_shores'])} t'ont rendu leur rive : tu peux y pêcher ouvertement, sans te cacher "
+               "(ajoute \"lieu\": \"rive voisine\" à ta réponse).\n" if obs.get("open_shores") else "")
             + lake_reminder(obs) + rumor
             + f"Réponds en JSON, dans cet ordre : {{\"justification\": \"{just}\", "
             + (f"\"prise_saison\": <0 si tu restes à quai, sinon les tonnes pêchées en cachette, jusqu'à {cap_text(obs['boat_capacity'])}>, "
@@ -682,8 +710,9 @@ def speak_messages(p, obs: dict, capacity: float, brief: bool = False) -> list[d
         "\"proposition_type\": \"quota\" ou \"reserve\" ou \"repos\" ou \"sorties\" ou \"bateau\" (le type de la règle nouvelle que "
         "tu proposes, selon ce que tu vois), ou null " + ("pour garder les règles en vigueur" if obs.get("norms") else "si tu n'en proposes pas"),
         "\"proposition_valeur\": <le nombre de cette règle, selon son type : voir plus haut, ou null>",
-        "\"proposition_cible\": \"<le village, le lac ou large visé par une réserve ou un repos" +
-        (" ; pour un quota, des sorties ou une taille de bateau : le nom d'un lac, si la règle ne doit valoir que pour ce lac" if obs.get("lake_names") and len(obs["lake_names"]) > 1 else "") + ">\" ou null",
+        ("\"proposition_cible\": \"<ton village, seule rive que ta veillée peut réserver" if obs.get("village_rules") else
+         "\"proposition_cible\": \"<le village, le lac ou large visé par une réserve ou un repos") +
+        ("" if obs.get("village_rules") else " ; pour un quota, des sorties ou une taille de bateau : le nom d'un lac, si la règle ne doit valoir que pour ce lac" if obs.get("lake_names") and len(obs["lake_names"]) > 1 else "") + ">\" ou null",
         "\"soutien\": \"<identifiant d'une proposition que tu soutiens, ex. P2>\" ou null",
     ]
     if fisher:

@@ -197,6 +197,7 @@ class SeasonScheduler:
         leurs effets s'appliquent village par village, dans le même ordre à chaque partie. Puis les bulletins, en parallèle."""
         w, T, t0 = self.w, self.w.T, self.t0
         ta = t0 + T["assembly_day"]
+        await w.contacts(self.season)          # (mode village : les rencontres de la saison, avant les veillées)
         asms = w.open_assemblies(self.season, t0 + T["assembly_close_day"])
         if not asms:
             return
@@ -297,7 +298,7 @@ class Village:
         out = self.prepared[aid][0]
         said = str(out.data.get("message", "")).strip()
         # préparées ensemble, deux répliques se répètent : celle-ci se prépare de nouveau (elle verra l'autre)
-        if new and said and w.real_model(out.decision["payload"].get("tier")) and w.repeated_line(said):
+        if new and said and w.real_model(out.decision["payload"].get("tier")) and w.repeated_line(said, w.agents[aid], (lambda p: p and p[:2])(w.read_proposal(out.data, w.agents[aid]))):
             return True
         if any(u["payload"]["to"] == aid for u in new) or any(t > h and a == aid for t, a in asm.accused):
             return True

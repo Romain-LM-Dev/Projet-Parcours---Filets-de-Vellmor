@@ -157,6 +157,21 @@ def elect_rule(others: dict[str, float], experience: dict[str, int], me: str) ->
     return max(others, key=lambda c: (others[c], experience.get(c, 0), c))
 
 
+def encounter_rule(archetype: str, facts: list[tuple[str, str | None]], seen: list[str], me: str) -> str | None:
+    """Une rencontre entre villages : ce qu'un agent à règles dit à l'autre, ou None. `facts` : (identifiant, personne visée) des faits
+    d'ordre public qu'il connaît, du plus ancien au plus récent ; `seen` : ce qu'il a vu lui-même. La famille ancienne dit le dernier fait
+    (sauf s'il l'accuse), le beau parleur le dernier fait ou, à défaut, ce qu'il a vu ; le nouveau venu dit ce qu'il a vu lui-même, le
+    taiseux et l'ancien ne disent rien."""
+    told = [i for i, subject in facts if subject != me]
+    if archetype == "ancienne_famille":
+        return told[-1] if told else None
+    if archetype == "beau_parleur":
+        return (told or seen or [None])[-1]
+    if archetype == "nouveau_venu":
+        return seen[-1] if seen else None
+    return None
+
+
 def relay_rule(archetype: str, facts: list[tuple[str, str | None]], me: str) -> list[str]:
     """Mode village : les faits (identifiant, personne visée) qu'un élu à règles rapporte à sa veillée parmi ceux que l'ancien lui a
     fait porter. Pour tous les caractères, la même règle simple : il rapporte tout, sauf ce qui l'accuse lui-même (il le tait)."""
@@ -363,7 +378,10 @@ def propose_rule(archetype: str, s: dict, rng=None) -> tuple[str, float, str | N
     lo = s.get("min_catch", 0.0)
     q = max(lo, _round_half(sustainable_share(s["stock_estimate"], s["capacity"], s["n_fishers"])))
     cand: dict[str, tuple[float, str | None, str]] = {"quota": (q, None, f"Fixons-nous une règle : {q:g} tonnes chacun.")}
-    if "repos" not in kinds and s.get("lake_target"):
+    village = bool(s.get("village_rules"))        # une veillée de village ne vote que pour son village : sa rive, pas le lac ni le large
+    if village:
+        hot = None
+    if "repos" not in kinds and s.get("lake_target") and not village:
         cand["repos"] = (1.0, s["lake_target"], "Le lac est trop bas : laissons-le au repos une saison, sans pêche.")
     if "reserve" not in kinds and zone:
         d = 2.0 if ratio < 0.5 else 1.0
@@ -389,7 +407,7 @@ def propose_rule(archetype: str, s: dict, rng=None) -> tuple[str, float, str | N
     if kind is None:
         return None
     value, target, said = cand[kind]
-    if kind in ("quota", "sorties", "bateau"):        # ces règles-là peuvent viser son lac plutôt que tout le monde (cible = le lac)
+    if kind in ("quota", "sorties", "bateau") and not village:        # ces règles-là peuvent viser son lac plutôt que tout le monde (cible = le lac)
         lake = rule_lake(s, rng)
         if lake is not None:
             target, said = lake, said.rstrip(".") + f", sur {s.get('lake_label') or 'notre lac'} seulement."
@@ -470,7 +488,7 @@ def speak_rule(archetype: str, s: dict, rng=None) -> tuple[dict, str]:
                 return out, f"ancien : propose une règle de type {pr[0]} selon le lac et ses rives"
             out["proposition_quota"] = out["proposition_valeur"] = q
             out["proposition_type"] = "quota"
-            lake = rule_lake(s, rng)
+            lake = None if s.get("village_rules") else rule_lake(s, rng)
             out["proposition_cible"] = lake
             out["message"] = (f"Le lac a besoin de temps. Je propose que chacun s'en tienne à {q:g} tonnes la saison prochaine"
                               + (f", sur {s.get('lake_label') or 'notre lac'}." if lake else "."))
