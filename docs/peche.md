@@ -44,6 +44,8 @@ de son archétype.
 - **Règles** : le quota reste **par pêcheur et par saison** (il se compare au total de la saison, sortie après sortie) ; la règle
   `sorties` plafonne le nombre de sorties de la saison ; réserve, repos et bateau s'appliquent à chaque sortie. Les respecter
   reste la décision du pêcheur ; une sortie qui les enfreint porte `breach`.
+- **Ce qu'il peut viser** : un seul calcul, `World.outing_reach`, donne ce qu'une sortie peut rapporter dans ce lac : le moins de sa cale pour une sortie, de sa part de la saison dans ce lac et de ce que le bateau peut encore porter sur la saison (pour le plan : sa part de la saison, bornée par son bateau). Le même chiffre est annoncé à l'IA dans l'invite, qui parle à l'échelle de la sortie (sa route), et appliqué par le moteur. Si la réponse dépasse ce chiffre de plus d'une fois et demie, une seconde demande au même modèle lui rappelle ce que son bateau porte ; un léger dépassement reste borné sans rien dire.
+- **Réserve commune** : dans un lac, la part pêchable de la saison est `economy.hold_fraction` (0,8 par défaut) du stock à l'ouverture. C'est une réserve commune où puisent les pêcheurs du lac et ses visiteurs.
 - **Fermeture** : aucune sortie ne commence après `fishing_close_day` ; une sortie commencée avant rentre normalement.
 
 ## Déclarer à chaque retour
@@ -67,6 +69,12 @@ vrai ou cacher une part, sortie par sortie : mentir un peu une fois, ou souvent,
 - Les invites : le plan de saison (comme la décision de prise actuelle) et la décision de sortie (courte, même contexte).
 - Le narrateur et les indicateurs comptent par sortie et par saison (prises, déclarations, écarts).
 - Godot : une barque par sortie (déjà sur `outing`), l'intention du pêcheur (« ressort demain à l'aube ») dans l'inspecteur.
+
+- Le routage envoie la décision à la réflexion (système 2) quand les sorties prévues au plan sont faites, et quand la limite de sorties d'une règle est atteinte. Le moteur ne bloque aucune sortie.
+- Avec plusieurs lacs, le plan et la sortie en réflexion rapide ont 40 jetons de plus.
+- Le plan porte un champ `cap` (le plafond de prise qu'il annonce). Les indicateurs `plans_at_cap` (part des plans collés à ce plafond) et `harvest_msy` (prises divisées par le rendement durable) mesurent la retenue.
+- `scenario.elders_per_fisher: false` retire les chiffres par pêcheur du repère des anciens, pour mesurer leur poids.
+- Une réponse illisible ou bornée est gardée en entier dans `runs/<id>/s2_failures.jsonl`.
 
 ## Choix faits (brief 1 : le plan, les sorties, la physique)
 

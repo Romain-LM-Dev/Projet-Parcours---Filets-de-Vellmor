@@ -278,7 +278,7 @@ pour les nouveaux venus. Trois tailles de bateaux (`economy.boats`) :
 
 **Ce que le lac laisse prendre.** La prise d'un pêcheur ne dépasse ni la cale de son bateau, ni sa part du **poisson qu'il y a** dans son
 lac à l'ouverture de la saison : au plus `economy.hold_fraction` (0,8 par défaut) du stock, partagée entre les bateaux du lac **en proportion
-de leur cale** (`World.hold_of`). Un lac plein donne à chacun sa part des 80 % (6 t pour une chaloupe quand huit chaloupes se
+de leur cale** (`World.hold_of`). Dans un lac partagé, cette part est une réserve commune : locaux et visiteurs y puisent. Un lac plein donne à chacun sa part des 80 % (6 t pour une chaloupe quand huit chaloupes se
 partagent 60 t) ; un lac à moitié vide, la moitié de cela ; un cotre en prend plus qu'une barque, et plus il y a de bateaux sur un lac,
 moins chacun en a. L'invite le dit au pêcheur (« tu peux viser de 1 à X t », d'après ce qu'il croit voir du lac), le lac, lui, tranche au
 retour de la barque (un pêcheur qui sous-estime ou surestime le lac le découvre). Cette part baisse donc avec le poisson : un lac qu'on
@@ -559,6 +559,23 @@ un petit appel, un agent à règles selon son caractère. Un élu est le **porte
 siens (caractère, bateau, ce qu'il lui faut pour vivre). Il reste lui-même : sa façon d'être colore ce qu'il rapporte, et c'est voulu. Résultat sur les tokens : la veillée ne fait plus parler que 4 à 9 personnes, au lieu de tous.
 
 Schémas et doc : [classes, monde § 3](docs/uml/classes-monde.md#3-world--règles-et-normes), [§ 7](docs/uml/classes-monde.md#7-world--veillée-propositions-et-votes), [§ 10](docs/uml/classes-monde.md#10-données-du-conseil-du-voyage-et-du-pêcheur), [séquence (c1)](docs/uml/sequences.md#c1-la-boucle-de-préparation-et-de-parole), [(c2)](docs/uml/sequences.md#c2-les-bulletins-les-propositions-et-la-clôture), [communication (c1)](docs/uml/communication.md#c1-la-boucle-de-préparation-et-de-parole), [(c2)](docs/uml/communication.md#c2-les-bulletins-les-propositions-et-la-clôture).
+
+## Veillées de village (`scenario.communication: hamlet`)
+
+Avec `scenario.communication: hamlet`, chaque village tient **sa propre veillée** ; l'ancien n'assiste qu'à celle de son village. Le conseil de la vallée ne change pas.
+
+- **L'élu.** Chaque village élit son élu à chaque saison, par la même élection qu'au conseil.
+- **Le relais.** Avant les veillées, l'ancien fait porter à l'élu les faits d'ordre public : mensonges et infractions établis (sans les témoins), bilan du lac, règles et exclusions des autres veillées (`delegate_relay`). Les soupçons et indices non établis restent secrets.
+- **Le rapport.** À sa veillée, l'élu choisit ce qu'il rapporte (champ `rapporter` de sa réponse, événement `delegate_report`). Son message reste libre. Un élu à règles tait ce qui l'accuse lui-même.
+- **Diffusion restreinte.** En mode village, ces faits ne vont plus à toute la vallée : seulement à la personne visée, à l'ancien et à sa veillée, et aux élus.
+- **Rencontres.** Avant les veillées, deux pêcheurs de villages différents se rencontrent, sur un lac (même jour, visiteurs compris) ou au marché du lac (les villages d'un même lac le partagent). Au plus une de chaque par pêcheur et par saison, réglable par `scenario.contacts: {lake: 1, market: 1}`. Chacun décide, par une courte réflexion, de dire un fait d'ordre public, une chose qu'il a vue, ou rien. Jamais de secret (événement `encounter`).
+- **Soupçon.** Celui qui apprend ainsi un fait que son élu avait reçu sans le rapporter retient son élu comme un fait : il en juge seul (confiance, élection, exclusion).
+- **Vote.** Une veillée de village vote pour ses pêcheurs (partout) et pour sa rive (pour tous). Il n'y a plus de règle de lac ni de règle pour le large.
+- **Exclusions.** Un pêcheur de son village est exclu partout (`ban`). Un pêcheur d'un autre village n'est exclu que sur sa rive (`shore_ban`). Décisions contraires : « chacun chez soi ». Pêcher malgré une exclusion de rive est une infraction (`breach: rive`).
+- **Composition.** Au moins 3 pêcheurs par village. Sinon, la validation de la configuration et le lanceur avertissent, sans bloquer.
+- **Godot.** La scène de veillée s'ouvre pour chaque village, avec des boutons pour passer d'une veillée en cours à l'autre. Le village figure sur chaque ligne du fil ; les relais, rapports, rencontres et exclusions de rive y apparaissent.
+
+Schémas et doc : [séquence (i)](docs/uml/sequences.md#i-la-veillée-de-village-mode-hamlet), [temps § mode village](docs/temps.md#mode-village-le-soir-avant-les-veillées), [coutume](corpus/coutumes-de-la-veillee.md).
 
 ## Lacs, vallée aléatoire
 
@@ -847,7 +864,7 @@ Ces documents décrivent la construction du jeu :
 * [docs/architecture.md](docs/architecture.md) : les blocs et leurs liens, l'horloge, la mémoire, les tokens, le stockage ;
 * [docs/temps.md](docs/temps.md) : le temps, un seul ordonnanceur (réfléchir ne prend pas de temps, agir en prend ; la
   veillée au fil de l'eau) ;
-* [docs/uml/](docs/uml/) : 98 diagrammes UML en Mermaid, que GitHub affiche directement, réunis aussi dans un seul PDF :
+* [docs/uml/](docs/uml/) : 99 diagrammes UML en Mermaid, que GitHub affiche directement, réunis aussi dans un seul PDF :
   [docs/uml/FILETS-diagrammes-UML.pdf](docs/uml/FILETS-diagrammes-UML.pdf), avec un dictionnaire des variables et des
   paramètres, et une affiche A0 de toutes les classes :
   [docs/uml/FILETS-classes-A0.pdf](docs/uml/FILETS-classes-A0.pdf) ;
@@ -872,8 +889,8 @@ Chaque diagramme est précédé d'un paragraphe qui dit comment le lire et suivi
 1. [Cas d'utilisation](docs/uml/cas-utilisation.md) (6 diagrammes et un tableau d'environ 95 cas) : ce que fait le joueur
    (menu, pilotage, injections, inspecteur, ligne de commande, API), puis ce que font les acteurs de la simulation
    (pêcheurs, ancien, patrouille, narrateur, modèles).
-2. [Séquences](docs/uml/sequences.md) (15 diagrammes) : huit scénarios dans l'ordre du temps.
-3. [Communication](docs/uml/communication.md) (15 diagrammes) : les mêmes scénarios, vus comme des messages numérotés entre
+2. [Séquences](docs/uml/sequences.md) (16 diagrammes) : neuf scénarios dans l'ordre du temps.
+3. [Communication](docs/uml/communication.md) (15 diagrammes) : les mêmes scénarios, sauf la veillée de village, vus comme des messages numérotés entre
    objets (1, 1.1, 2…).
 4. Les classes, partie par partie.
 5. [Dictionnaire des variables et des paramètres](docs/uml/dictionnaire.md) : chaque clé de configuration (type, défaut,
@@ -906,6 +923,7 @@ tous ses attributs et méthodes, dans la couleur de sa zone.
 | (f) | la fin de saison : repeuplement, bilans, lore, récit du narrateur |
 | (g) | le tirage d'une vallée depuis le menu |
 | (h) | l'arrêt d'une partie |
+| (i) | la veillée de village (mode hamlet) |
 
 **Conventions.** Un fichier Python fait de fonctions est dessiné comme une classe marquée `<<module>>` ; les routes de l'API y
 sont des pseudo-méthodes (`GET api_health`). Un script Godot est une classe qui hérite de son nœud (`extends Control`…), le
@@ -939,7 +957,7 @@ config/            default (vallée de base : 4 villages, 8 pêcheurs), large (g
                    ollama_open (3B + tev1), groq, data (PostgreSQL + pgvector, stockage objet),
                    demo et demo_ia (la partie de démonstration, avec le faux LLM ou les vrais modèles)
 docs/              architecture.md (architecture, communication, tokens, stockage), temps.md (le temps), peche.md (la pêche décidée par le pêcheur),
-                   demo/ (vidéos, leurs scripts, descriptif de la solution), uml/ (98 diagrammes UML et leur PDF)
+                   demo/ (vidéos, leurs scripts, descriptif de la solution), uml/ (99 diagrammes UML et leur PDF)
 schemas/           schémas JSON versionnés des événements
 analysis/          requêtes SQL du rapport (queries.sql pour SQLite, queries_pg.sql pour PostgreSQL)
 runs/              runs enregistrés (un exemple fourni)

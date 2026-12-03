@@ -37,6 +37,8 @@ Ce document explique comment les morceaux du jeu se parlent et où vont les donn
 
 Sans Kafka (`serve` seul, ou les tests), un bus en mémoire (`LocalBus`) a la même interface et le moteur ouvre lui-même l'API : c'est le mode des essais rapides. Sans `config/data.yaml`, le RAG reste en mémoire (BM25) et l'historique dans SQLite : aucun service à lancer.
 
+**Batch.** `python -m filets batch --bus kafka` lance lui-même les services `indicators` et `store` qui manquent, attend que `store` ait archivé toute la série, puis n'arrête que ceux qu'il a lancés. Pendant un batch, Godot grise son pilotage et explique pourquoi.
+
 ### Godot et Ollama : il n'y a pas de lien direct
 
 Godot n'appelle jamais un modèle. Le chemin d'une décision de pêcheur (son plan de saison, puis chaque sortie ; détail : [peche.md](peche.md)) :
@@ -105,6 +107,8 @@ Chaque tour de parole est un événement `utterance` (qui parle, à qui, ce qu'i
 **Règles.** `filets/rules.py` définit les types de règles (quota, réserve, repos, limite de sorties, taille de bateau maximale), leurs textes et les tolérances de fusion et de vote. `Norm` et `Proposal` portent `kind`, `value`, `target` et `until_season`. `policies.propose_rule` choisit le type selon l'archétype et la situation ; `policies` décide aussi du respect (IA ou caractère de l'agent à règles). `World.spot_of` évite une réserve respectée, `apply_catch` calcule `breach` (violation). Les indicateurs `rules_in_force`, `rule_kinds` et `rule_breachers` les comptent.
 
 **Vallée, bateaux, saison de l'année.** `profiles.build_population` génère les villages (`VILLAGE_NAMES`), les pêcheurs et leurs bateaux (`economy.boats` : cale et entretien) d'après `population.villages`, `fishers`, `boat_mix` et la graine (chaque pêcheur a sa propre suite de tirages : ajouter un pêcheur ou un village ne rebat pas les autres fiches ; la graine décide aussi de la mise en place) ; `World.hold` est la part de chaque bateau dans la moitié du lac. Le menu demande une vallée au moteur par la commande `generate_world` (`Engine.generate`), qui remplace la composition de base du catalogue. `climate.py` donne la saison de l'année et les événements (hasard à part), et `World.outings` les sorties de chaque pêcheur (`economy.outings` par saison) : le temps de chaque jour (`Climate.calendar`, le même pour tout le lac, plus rude pour les petits bateaux), la chance du pêcheur (sa forme de la saison, qui se prolonge, et sa forme du jour) et ce que chaque sortie rapporte ; tiré par pêcheur et par saison, donc indépendant de l'ordre des sorties. `World.apply_catch` les additionne (chaque sortie plafonnée à sa part de la cale) et publie `catch.outings`.
+
+**Mode village (`scenario.communication: hamlet`).** Une veillée par village, chacune avec son élu. Avant elles, les rencontres entre villages (`encounter`), puis le relais de l'ancien à chaque élu (`delegate_relay`). Chaque élu choisit ce qu'il rapporte à sa veillée (`delegate_report`). Une veillée ne décide que pour ses pêcheurs (`ban`, partout) et pour sa rive (`shore_ban`, pour les autres). Détail : [temps.md](temps.md) (« Mode village ») et [uml/sequences.md](uml/sequences.md#i-la-veillée-de-village-mode-hamlet).
 
 ### Mémoire personnelle et collective
 

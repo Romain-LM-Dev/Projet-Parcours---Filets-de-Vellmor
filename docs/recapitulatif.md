@@ -180,7 +180,8 @@ liste) ; calcule `lake.capacity_resolved` ; contrôle les bornes (villages de 1 
 |---|---|
 | `default.yaml` | base : 4 villages, 8 pêcheurs, faux LLM, bus local, BM25, SQLite |
 | `baseline.yaml` | tous les agents à règles, sans LLM (`rule_fraction: 1.0`) |
-| `no_comm.yaml`, `hamlet.yaml` | communication interdite ; une veillée par village |
+| `no_comm.yaml` | communication interdite |
+| `hamlet.yaml` | une veillée par village, avec son élu, le relais de l'ancien, les rencontres et les exclusions par rive |
 | `drought.yaml` | sécheresse programmée (`scheduled_injections`) |
 | `large.yaml`, `lakes.yaml`, `random.yaml` | grande vallée ; vallée à trois lacs ; vallée tirée de la graine |
 | `ollama_fast.yaml` | Qwen 2.5 3B (grand) et 1,5B (petit), réflexion `rapide` |
@@ -713,8 +714,8 @@ Spécification : [peche.md](peche.md).
    `SeasonScheduler.planned` l'enregistre (`note_plan`), ouvre sa pêche (`open_trip`, qui crée un `Trip`) et place sa première sortie.
 3. **Une sortie.** `World.start_outing` la place dans le temps : délai décidé (`quand`), durée courte (3 h) ou longue (7 h) de
    pêche, route vers un autre lac ajoutée à l'aller et au retour, pas de pêche de 21 h à 5 h (`fishing_start`), rien après
-   `fishing_close_day` ni qui rentre après la veillée. La prise visée est plafonnée par la cale d'une sortie (`cale_of`), la part
-   de la saison (`trip_left`, `hold_of`) et le poisson de la parcelle.
+   `fishing_close_day` ni qui rentre après la veillée. La prise visée est un seul calcul, `World.outing_reach`, annoncé à l'IA et appliqué par le moteur : le moins de la cale d'une sortie
+   (`cale_of`), de la part de la saison (`trip_left`, `hold_of`, réserve commune du lac : `economy.hold_fraction` du stock) et du poisson de la parcelle.
 4. **Retour.** `land_outing` retire le poisson du lac à l'instant du retour (`Lake.take`, `lake_update` de cause `catch`), paie la
    route et émet `outing`.
 5. **Déclaration et suite.** À chaque retour, une `Decision` (`decide_catch`, décision `catch`) déclare la sortie qui vient de
@@ -773,7 +774,7 @@ flowchart TD
 
 1. **Ouverture.** À `assembly_day`, `open_assemblies` réunit les indices et l'enquête de l'ancien (§ B8), puis crée une assemblée
    par groupe (`scenario.communication` : `valley` = le conseil de la vallée, `hamlet` = une par village, `none` = aucune) et émet
-   `assembly_start`.
+   `assembly_start`. En mode `hamlet`, avant cela ce même soir, `contacts` ont lieu (rencontres `encounter`, sur un lac ou au marché du lac, au plus `scenario.contacts` par pêcheur) puis `relay_to_delegates` (`delegate_relay` : l'ancien fait porter les faits d'ordre public à chaque élu) ; l'élu dit ensuite à sa veillée ce qu'il rapporte (`delegate_report`).
 2. **Préparation.** Pour chaque village (les veillées de villages différents avancent de front), `Village.prep_jobs` demande la
    réplique de chaque participant qui a quelque chose à dire (`World.has_reason_to_speak`, `scenario.quiet_listeners`), au
    plus `scenario.assembly_rounds` répliques chacun. Ces décisions (`agents.speak`, système 2) partent ensemble.
@@ -790,9 +791,8 @@ flowchart TD
 6. **Bulletins.** Quand plus personne n'a de réplique prête, `agents.ballot` : chaque pêcheur à IA qui n'a soutenu aucune
    proposition choisit une proposition ou « aucune » (système 1), et vote pour ou contre chaque interdiction proposée.
 7. **Clôture.** À `assembly_close_day`, `close_assembly` : `closing_vote` compte pour les autres la proposition la plus proche
-   de ce qu'ils ont dit (sans appel d'IA) ; une proposition soutenue par au moins la moitié des pêcheurs présents (pour une
-   règle de lac : ceux de ce lac) devient une règle (`norm_adopted`), valable à la saison suivante ; `close_sanctions`
-   décide les interdictions et la patrouille (`sanction_vote`, `sanction_result`, `ban`, `patrol`) ; puis `assembly_end`.
+   de ce qu'ils ont dit (sans appel d'IA) ; une proposition soutenue par au moins la moitié des pêcheurs présents (en mode `hamlet`, la veillée ne vote plus de règle de lac ni de large) devient une règle (`norm_adopted`), valable à la saison suivante ; `close_sanctions`
+   décide les interdictions et la patrouille (`sanction_vote`, `sanction_result`, `ban`, `shore_ban` en mode `hamlet` : ses pêcheurs partout, la rive pour les autres, `patrol`) ; puis `assembly_end`.
 8. **Les absents** apprennent la suite à la préparation de la saison suivante (étape 1 plus haut).
 
 Détail : [temps.md](temps.md) (« La veillée »), [uml/sequences.md](uml/sequences.md#c-la-veillée-au-fil-de-leau),

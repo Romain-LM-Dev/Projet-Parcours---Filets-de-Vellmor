@@ -66,6 +66,14 @@ Une simulation à événements discrets.
   les répliques qui ne se répondent pas ne s'attendent pas.
 - Au plus `assembly_rounds` répliques par participant. Ensuite, les bulletins (en parallèle), puis le vote de clôture.
 
+## Mode village : le soir avant les veillées
+
+En mode `hamlet`, chaque village tient sa veillée, et son élu porte sa parole. Le soir de la veillée, avant qu'elles ne s'ouvrent, ont lieu dans cet ordre (`SeasonScheduler.evening`) :
+
+1. **Rencontres** (`World.contacts`, événement `encounter`) : deux pêcheurs de villages différents qui pêchent le même jour sur un lac (visiteurs compris), et deux pêcheurs au marché du lac (les villages d'un même lac le partagent). Au plus `scenario.contacts.lake` et `scenario.contacts.market` (1 par défaut) par pêcheur et par saison.
+2. **Relais** (`World.relay_to_delegates`, événement `delegate_relay`) : l'ancien fait porter à chaque élu les faits d'ordre public en attente, sans les témoins. Il a lieu à l'ouverture des assemblées, donc après les rencontres de ce soir-là.
+3. **Veillées**, une par village, en parallèle : l'élu décide de ce qu'il rapporte (champ `rapporter`, événement `delegate_report`).
+
 ## Ce qui a disparu
 
 - `SyncRunner`, `AsyncRunner`, `Assembly.independent`, les fenêtres ratées dues à une IA lente (incident `missed_window`).

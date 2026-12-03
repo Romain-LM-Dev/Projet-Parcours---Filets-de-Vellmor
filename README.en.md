@@ -278,7 +278,7 @@ for newcomers. Three boat sizes (`economy.boats`):
 
 **What the lake lets you take.** A fisher's catch exceeds neither their boat's hold nor their share of the **fish there is** in their
 lake at the opening of the season: at most `economy.hold_fraction` (0.8 by default) of the stock, shared among the boats of the lake **in proportion
-to their hold** (`World.hold_of`). A full lake gives each their share of the 80% (6 t for a launch when eight launches share
+to their hold** (`World.hold_of`). On a shared lake, this share is a common reserve: locals and visitors draw from it. A full lake gives each their share of the 80% (6 t for a launch when eight launches share
 60 t); a half-empty lake, half of that; a cutter takes more than a rowboat, and the more boats there are on a lake,
 the less each one gets. The prompt tells the fisher ("you can aim from 1 to X t", based on what they think they see of the lake); the lake itself decides when
 the boat returns (a fisher who underestimates or overestimates the lake finds out). This share therefore drops with the fish: a lake being
@@ -547,6 +547,23 @@ a small call, a rule-based agent according to its character. A delegate is the *
 their own (character, boat, what they need to live). They remain themselves: their way of being colors what they report, and that is intended. Result on tokens: the gathering now only makes 4 to 9 people speak, instead of everyone.
 
 Diagrams and docs: [classes, world § 3](docs/uml/classes-monde.md#3-world--règles-et-normes), [§ 7](docs/uml/classes-monde.md#7-world--veillée-propositions-et-votes), [§ 10](docs/uml/classes-monde.md#10-données-du-conseil-du-voyage-et-du-pêcheur), [sequence (c1)](docs/uml/sequences.md#c1-la-boucle-de-préparation-et-de-parole), [(c2)](docs/uml/sequences.md#c2-les-bulletins-les-propositions-et-la-clôture), [communication (c1)](docs/uml/communication.md#c1-la-boucle-de-préparation-et-de-parole), [(c2)](docs/uml/communication.md#c2-les-bulletins-les-propositions-et-la-clôture) (in French).
+
+## Village gatherings (`scenario.communication: hamlet`)
+
+With `scenario.communication: hamlet`, each village holds **its own gathering**; the elder attends only the one of his own village. The valley council does not change.
+
+- **The delegate.** Each village elects its delegate every season, through the same election as the council.
+- **The relay.** Before the gatherings, the elder passes to the delegate the public-order facts: established lies and offences (without the witnesses), the lake's tally, and the rules and bans decided at the other gatherings (`delegate_relay`). Suspicions and unestablished clues stay secret.
+- **The report.** At its gathering, the delegate chooses what it reports (field `rapporter` in its reply, event `delegate_report`). Its message stays free. A delegate with rules keeps silent about what accuses itself.
+- **Limited broadcast.** In village mode these facts no longer go to the whole valley: only to the person concerned, to the elder and its gathering, and to the delegates.
+- **Encounters.** Before the gatherings, two fishers from different villages meet, on a shared lake (same day, visitors included) or at the lake market (the villages of one lake share it). At most one of each per fisher and per season, set by `scenario.contacts: {lake: 1, market: 1}`. Each decides, with a short reflection, whether to say a public-order fact, something it saw, or nothing. Never a secret (event `encounter`).
+- **Suspicion.** Whoever learns this way a fact that its delegate received without reporting it, holds that delegate as a fact: it judges alone (trust, election, ban).
+- **Votes.** A village gathering votes for its own fishers (everywhere) and for its shore (for everyone). There is no more lake rule and no open-water rule.
+- **Bans.** A fisher from its own village is banned everywhere (`ban`). A fisher from another village is banned only on its shore (`shore_ban`). Contrary decisions: "each at home". Fishing despite a shore ban is an offence (`breach: rive`).
+- **Composition.** At least 3 fishers per village. Otherwise, configuration validation and the launcher warn, without blocking.
+- **Godot.** The gathering scene opens for each village, with buttons to switch between gatherings in progress. The village appears on each line of the feed; relays, reports, encounters and shore bans show up there.
+
+Schemas and docs: [sequence (i)](docs/uml/sequences.md#i-la-veillée-de-village-mode-hamlet), [time § village mode](docs/temps.md#mode-village-le-soir-avant-les-veillées), [custom](corpus/coutumes-de-la-veillee.md).
 
 ## Lakes, random valley
 
@@ -831,7 +848,7 @@ All these documents are in French. They describe how the game is built:
 * [docs/architecture.md](docs/architecture.md): the blocks and their links, the clock, memory, tokens, storage;
 * [docs/temps.md](docs/temps.md): time, a single scheduler (thinking takes no time, acting does; the evening
   gathering unfolding as it goes);
-* [docs/uml/](docs/uml/): 98 UML diagrams in Mermaid, which GitHub displays directly, also gathered in a single PDF:
+* [docs/uml/](docs/uml/): 99 UML diagrams in Mermaid, which GitHub displays directly, also gathered in a single PDF:
   [docs/uml/FILETS-diagrammes-UML.pdf](docs/uml/FILETS-diagrammes-UML.pdf), with a dictionary of variables and
   parameters, and an A0 poster of all the classes:
   [docs/uml/FILETS-classes-A0.pdf](docs/uml/FILETS-classes-A0.pdf);
@@ -856,8 +873,8 @@ Each diagram is preceded by a paragraph that says how to read it and followed by
 1. [Use cases](docs/uml/cas-utilisation.md) (6 diagrams and a table of about 95 cases): what the player does
    (menu, control, injections, inspector, command line, API), then what the simulation's actors do
    (fishers, elder, patrol, narrator, models).
-2. [Sequences](docs/uml/sequences.md) (15 diagrams): eight scenarios in time order.
-3. [Communication](docs/uml/communication.md) (15 diagrams): the same scenarios, seen as numbered messages between
+2. [Sequences](docs/uml/sequences.md) (16 diagrams): nine scenarios in time order.
+3. [Communication](docs/uml/communication.md) (15 diagrams): the same scenarios, except the village vigil, seen as numbered messages between
    objects (1, 1.1, 2…).
 4. The classes, part by part.
 5. [Dictionary of variables and parameters](docs/uml/dictionnaire.md): each configuration key (type, default,
@@ -890,6 +907,7 @@ all its attributes and methods, in the color of its zone.
 | (f) | the end of the season: repopulation, reports, lore, the narrator's story |
 | (g) | drawing a valley from the menu |
 | (h) | stopping a game |
+| (i) | the village gathering (hamlet mode) |
 
 **Conventions.** A Python file made of functions is drawn as a class marked `<<module>>`; the API routes are
 pseudo-methods there (`GET api_health`). A Godot script is a class that inherits from its node (`extends Control`…), the
@@ -923,7 +941,7 @@ config/            default (base valley: 4 villages, 8 fishers), large (large va
                    ollama_open (3B + tev1), groq, data (PostgreSQL + pgvector, object storage),
                    demo and demo_ia (the demonstration game, with the fake LLM or the real models)
 docs/              architecture.md: architecture, time, communication, tokens, asynchronous, storage; temps.md (time);
-                   peche.md (fishing decided by the fisher); demo/ (videos, their scripts, description of the solution); uml/ (98 UML diagrams and their PDF)
+                   peche.md (fishing decided by the fisher); demo/ (videos, their scripts, description of the solution); uml/ (99 UML diagrams and their PDF)
 schemas/           versioned JSON schemas of the events
 analysis/          SQL queries for the report (queries.sql for SQLite, queries_pg.sql for PostgreSQL)
 runs/              saved runs (one example provided)

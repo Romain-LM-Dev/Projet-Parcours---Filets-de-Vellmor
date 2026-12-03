@@ -78,6 +78,7 @@ fusionne ces couches, vérifie les bornes indiquées dans la colonne « Valeurs 
 | `scenario.communication` | str | `valley` | `valley`, `hamlet`, `none` | Où l'on parle : au conseil de toute la vallée, à une veillée par village, ou nulle part (aucune règle ne peut alors être adoptée). |
 | `scenario.council` | str | `delegates` | `delegates`, `all` | Au conseil de la vallée, un élu par village (choisi à chaque saison selon la confiance) ou tous les pêcheurs. |
 | `scenario.elders_per_fisher` | bool | `true` | | Le repère des anciens (`prompts.surplus_line`) donne le surplus du lac et ce que le lac rend au mieux aussi par pêcheur (« soit X t par pêcheur »). `false` : sans ces chiffres par pêcheur (le surplus en tonnes, le rendement et la maxime restent) ; sert à mesurer leur poids par comparaison. |
+| `scenario.contacts` | map | `{lake: 1, market: 1}` | nombres ≥ 0 | Mode village : nombre maximal de rencontres par pêcheur et par saison, sur un lac partagé (`lake`) et au marché du lac (`market`). `0` : aucune de ce type. |
 | `scenario.catches_visible` | bool | `true` | | Les prises déclarées à l'ancien sont connues de toute la vallée (sinon du seul village). |
 | `scenario.detection.patrol` | float | `0.9` | part | Chance que la patrouille repère une barque qu'elle croise. |
 | `scenario.detection.patrol_error` | float | `0.12` | part | Erreur relative de la patrouille sur la charge mesurée. |
@@ -315,6 +316,7 @@ Le monde d'une partie : il tient la vallée (villages, lacs, pêcheurs, ancien),
 | `elder` | `any` | `Agent` ou `None` | L'ancien, arbitre sans pouvoir, qui ne pêche pas. `None` si `population.elder` est faux. |
 | `hamlets` | `list` | noms de villages | Les villages de la vallée, dans l'ordre de leur apparition chez les pêcheurs. |
 | `lakes` | `dict` | `{nom du lac: Lake}` | Les lacs de la vallée. Il y en a un seul par défaut (`lake.count`). |
+| `shore_bans` | `dict` | `{(id de pêcheur, village): bool}` | Mode village : l'exclusion (`True`) ou la réautorisation (`False`) d'un pêcheur d'un autre village, valable sur la rive de ce village seulement (`shore_ban`). Les exclusions de son propre village (`ban`) sont ailleurs. |
 | `lake_of_hamlet` | `dict` | `{village: nom du lac}` | Le lac où pêchent les gens de chaque village. |
 | `world_size` | `float` | largeurs de carte | Taille de la vallée. Elle grandit avec le nombre de villages et de lacs (entre 1,5 et 2,6). |
 | `grid` | `int` | parcelles par côté | Nombre de parcelles de la maille des lacs sur un côté de la vallée (30 à la taille 1). |
@@ -653,6 +655,20 @@ Les constantes de `filets/world.py`, hors classes : confiance, détection, patro
 | `LOW_LAKE` | `float` | part de la capacité, 0,3 | Sous ce niveau du lac, le poisson est plus dur à prendre et le rendement baisse. |
 | `SKILL_STEP` | `float` | rendement par année, 0,005 | Rendement gagné par année d'expérience au-delà de 15 ans, ou perdu en deçà. L'expérience compte de 0 à 40 ans. |
 | `WEATHER_WORD` | `dict` | `{météo: expression}` | Le temps d'une sortie dit comme un pêcheur (`par temps calme`, `dans la tempête`…). Sert à raconter les sorties de la saison. |
+
+#### Événements du mode village
+
+Émis en mode `hamlet` (`scenario.communication`), définis dans `filets/schemas.py`. Les faits d'ordre public ne vont plus d'office à toute la vallée : seulement à la personne visée, à l'ancien et à sa veillée, et aux élus.
+
+| Événement | Champs | Sens |
+|---|---|---|
+| `delegate_relay` | `season`, `hamlet`, `delegate`, `facts` (liste de `{fact_id, kind, text, subject?}`) | Avant les veillées, l'ancien fait porter à l'élu d'un village les faits d'ordre public (mensonges et infractions établis, bilan du lac, règles et exclusions des autres veillées), sans les témoins. |
+| `delegate_report` | `season`, `hamlet`, `delegate`, `reported`, `received`, `utterance_id` | À la veillée, l'élu dit lesquels des faits reçus il rapporte (`rapporter` de sa réponse) ; `reported` est pris parmi `received`. Son message reste libre. |
+| `encounter` | `season`, `place` (`lac` ou `marché`), `lake`, `a`, `b`, `told_by_a`, `told_by_b`, `text_a?`, `text_b?`, `doubts?` | Rencontre entre deux pêcheurs de villages différents. `told_by_*` : identifiant d'un fait (`Fn`), `Vn` pour une chose vue, ou `null` : rien. `doubts` : les faits appris que l'élu de celui qui les apprend avait reçus sans les rapporter. |
+| `shore_ban` | `agent`, `village`, `banned`, `reputation`, `proposal_id?`, `for?`, `voters?` | Exclusion ou réautorisation d'un pêcheur d'un autre village, sur la rive de `village` seulement. |
+| `ban` | (même schéma) | En mode village, exclusion d'un pêcheur de son propre village : valable partout. |
+
+Une infraction de rive se note `breach: rive` (dans `catch`). Une réponse illisible ou bornée de l'IA est gardée en entier dans `runs/<id>/s2_failures.jsonl`.
 
 ### Temps : horloge, pilotage, saisons, veillées
 
@@ -1327,6 +1343,8 @@ Calcule les indicateurs à partir des seuls événements d'un run (stock, normes
 | `skipped` | `int` | nombre d'événements | Événements ignorés parce qu'ils sont arrivés sans le `run_start` de leur run. |
 | `capacity` | `float` | tonnes | Capacité du lac (`lake.capacity` du `run_start`). Sert à calculer la part de stock. |
 | `msy` | `float` | tonnes par saison | Prise durable maximale du lac (`sustainable_yield` du `run_start`). |
+| `harvest_msy` | `float` | ratio, sans unité | Indicateur de retenue de la saison : les prises de la saison (somme des lacs) divisées par `msy`. Au-dessus de 1, la saison pêche plus que ce que le lac rend durablement. Vide sans `msy`. |
+| `plans_at_cap` | `float` | part de 0 à 1 | Part des plans de saison (agents à IA) dont la valeur atteint 95 % de leur `cap`. Vide s'il n'y a pas de plan. |
 | `plans_cap` | `dict` | `{saison: [bool]}` | Pour chaque plan de saison d'un pêcheur à IA (`decision`, `decision_type` `plan`, avec son `cap`), vrai si sa valeur atteint au moins 95 % de ce plafond. Donne `plans_at_cap` (part de vrai) et `plans_llm` (leur nombre) à la fin de la saison ; les agents à règles ne sont pas comptés. |
 | `fishers` | `dict` | `{id du pêcheur: fiche}` | Les pêcheurs du `run_start` (fiche d'agent), dont la richesse est mise à jour à chaque vente et fin de saison. |
 | `stock` | `float` | tonnes | Stock de poisson courant, mis à jour par `lake_update` et `season_end`. |

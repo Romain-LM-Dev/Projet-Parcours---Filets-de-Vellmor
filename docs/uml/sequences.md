@@ -2,7 +2,7 @@
 
 Un diagramme de séquence se lit de haut en bas : l'ordre des appels descend, chaque colonne est un objet du code. Une flèche pleine `->>` est un appel, une flèche pointillée `-->>` une réponse ou un signal. Les blocs `par` montrent des appels qui se font en même temps, `loop` une répétition, `alt` un choix, `opt` une étape facultative. Les notes `Note` rappellent l'autre temps, le **temps simulé** du monde (la saison dure 30 jours simulés) : réfléchir ne prend pas de temps simulé, agir en prend (`docs/temps.md`).
 
-Huit scénarios, découpés en plusieurs diagrammes quand il y a trop de participants pour un seul : (a) démarrer une partie (a1 à a3), (b) la décision de prise d'un pêcheur (b1 à b3), (c) la veillée (c1, c2), (d) une rumeur injectée par le joueur, (e) le rejeu (e1 bus local, e2 Kafka), (f) la fin de saison, (g) le tirage d'une vallée depuis le menu, (h) l'arrêt d'une partie.
+Neuf scénarios, découpés en plusieurs diagrammes quand il y a trop de participants pour un seul : (a) démarrer une partie (a1 à a3), (b) la décision de prise d'un pêcheur (b1 à b3), (c) la veillée (c1, c2), (d) une rumeur injectée par le joueur, (e) le rejeu (e1 bus local, e2 Kafka), (f) la fin de saison, (g) le tirage d'une vallée depuis le menu, (h) l'arrêt d'une partie, (i) la veillée de village (mode hamlet).
 
 Déploiement représenté : celui de l'architecture complète (`docs/architecture.md`), avec le bus Kafka, le service `bridge` (processus séparé qui porte l'API FastAPI), les services `indicators` et `store`, PostgreSQL + pgvector, le stockage objet S3 (MinIO) et Ollama. Le bus **local** (`LocalBus`, sans Kafka) est la variante des essais rapides : le moteur ouvre lui-même l'API (`filets/cli.py:131-146`), les topics sont des listes d'abonnés en mémoire, et il calcule les indicateurs lui-même (`filets/engine.py:318-322`). Là où la variante change l'ordre des appels, le diagramme le dit.
 
@@ -945,3 +945,53 @@ Dans le code :
 - Monde : `filets/world.py:1663` (`handle_command`), `:1698-1704` (`stop`), `filets/control.py:24` (`StopRun`), `:75` (`request_stop`), `:83` (`checkpoint`), `:107` (`guard`).
 - Fin de partie : `filets/world.py:2976-3010` (`run`, `StopRun` `:2997`, `finally` `:3002-3010`), `:2900` (`finish`, `run_end` `:2901`, `summary.json`), `:2926` (`close_storage`, archivage `:2931`), `filets/llm.py:384-396` (appel annulé, trace `cancelled`).
 - Moteur : `filets/engine.py:458-479` (`end_reason`, `final_status`, `publish_status("ended")`).
+
+## (i) La veillée de village (mode hamlet)
+
+En mode `scenario.communication: hamlet`, chaque village tient sa veillée, avec son élu. Le soir de la veillée, les rencontres entre villages ont lieu d'abord, puis l'ancien fait porter à chaque élu les faits d'ordre public. Chaque veillée s'ouvre ensuite ; l'élu y dit ce qu'il rapporte, et son message reste libre.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as SeasonScheduler
+    participant W as World
+    participant P as Pêcheur
+    participant AN as Ancien
+    participant E as Élu du village
+    participant V as Veillée du village
+    participant RT as LLMRouter
+    participant EF as EventFactory
+
+    Note over S: Soir de la veillée, avant l'ouverture des veillées
+    S->>W: contacts(season)
+    loop chaque rencontre, sur un lac (même jour) ou au marché du lac
+        W->>P: contact_say, un fait public, une chose vue, ou rien
+        P->>RT: courte réflexion (système 2), ou règle d'archétype
+        RT-->>W: told_by_a et told_by_b
+        W->>EF: emit(encounter)
+    end
+    S->>W: open_assemblies(season)
+    W->>W: investigate puis weigh_evidence
+    W->>AN: faits d'ordre public en attente (sans les témoins)
+    AN->>W: relay_to_delegates
+    W->>EF: emit(delegate_relay) par élu
+    W->>V: une veillée par village, en parallèle
+    loop tours de parole, au plus assembly_rounds
+        V->>E: speak
+        E->>RT: réplique et champ rapporter (système 2)
+        RT-->>E: rapporter, identifiants des faits Fn
+        E->>W: report_facts(rapporter)
+        W->>EF: emit(delegate_report)
+        W->>EF: emit(utterance)
+    end
+    V->>W: bulletins, puis vote de clôture
+    W->>W: exclusion de ses pêcheurs (ban, partout) ou de sa rive (shore_ban)
+    W->>EF: emit(ban ou shore_ban, breach rive)
+```
+
+Dans le code :
+- Ordonnancement : `filets/scheduler.py:192` (`evening`), `:200` (`contacts` avant `open_assemblies`).
+- Rencontres : `filets/world.py:2401` (`contacts`), `:2346` (`scenario.contacts`, 1 par défaut), événement `encounter` `:2417`.
+- Relais : `filets/world.py:2302` (`relay_to_delegates`, appelé par `open_assemblies` à `:2440`), événement `delegate_relay` `:2315`.
+- Rapport : `filets/world.py:2323` (`report_facts`), événement `delegate_report` `:2332`, appelé depuis la réplique de l'élu `:2607`.
+- Exclusion de rive : `filets/world.py:2646` (la rive d'un autre village), `:2753` (`shore_bans`), événement `shore_ban` `:2754`.
