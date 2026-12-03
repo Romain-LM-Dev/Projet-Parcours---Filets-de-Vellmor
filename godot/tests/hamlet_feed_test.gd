@@ -64,6 +64,11 @@ func _initialize() -> void:
 	m._on_event(_ev("shore_ban", {"agent": "F1", "village": "Ostrel", "banned": false, "reputation": 0.6}))
 	m._render_inspector()
 	check("exclu de la rive" not in m.inspector.get_parsed_text(), "la réautorisation retire la mention")
+	m._on_event(_ev("encounter", {"season": 1, "place": "marché", "lake": "Orsane", "a": "F1", "b": "F2", "told_by_a": "F3", "told_by_b": null,
+		"text_a": "F0 a tu un fait", "doubts": [{"agent": "F2", "fact_id": "F3", "delegate": "F0", "season": 1}]}))
+	var te := _text(m, n0)
+	check("RENCONTRE" in te and "au marché" in te and "F0 a tu un fait" in te and "ne dit rien" in te, "la ligne de rencontre : " + te)
+	check("apprend que son élu" in te and "avait tu ce fait" in te, "la ligne du doute")
 	check("pêche sur une rive qui lui est interdite" in m._breach_text(["rive"]), "libellé de breach « rive »")
 
 	_start(m, "valley")                      # le mode valley ne change pas

@@ -983,6 +983,21 @@ func _on_event(ev: Dictionary) -> void:
 			var rest := "" if kept <= 0 else "  [color=#6f7896](%d fait%s reçu%s non rapporté%s)[/color]" % [kept, "s" if kept > 1 else "", "s" if kept > 1 else "", "s" if kept > 1 else ""]
 			_feed(lab + _vtag("hamlet:" + str(p.get("hamlet", ""))) + _tag("RAPPORT", "#e2bd6a") + " %s rapporte %d fait%s%s" % [_who(del), said.size(),
 				"s" if said.size() > 1 else "", rest], [del])
+		"encounter":
+			var ea := str(p.get("a", ""))
+			var eb := str(p.get("b", ""))
+			var hv := func(id: String) -> String:
+				var ag = _agent(id)
+				return "%s (%s)" % [_who(id), str(ag["info"].get("hamlet", ""))] if ag else _who(id)
+			var says := func(from: String, to: String, told: Variant, txt: String) -> String:
+				return "%s dit à %s : « %s »" % [hv.call(from), _who(to), _esc(txt)] if told != null and txt != "" else "%s ne dit rien" % _who(from)
+			var where := "au marché" if str(p.get("place", "")) == "marché" else "sur le lac"
+			var lkn := str(p.get("lake", ""))
+			_feed(lab + _tag("RENCONTRE", "#7f95ff") + " %s %s : %s ; %s" % [where, "du l" + str(lake_labels.get(lkn, "Lac " + lkn)).substr(1),
+				says.call(ea, eb, p.get("told_by_a"), str(p.get("text_a", ""))), says.call(eb, ea, p.get("told_by_b"), str(p.get("text_b", "")))], [ea, eb])
+			for d in p.get("doubts", []):
+				var dg := str(d.get("agent", ""))
+				_feed(lab + "[color=#6f7896][font_size=12]%s apprend que son élu %s avait tu ce fait[/font_size][/color]" % [_who(dg), _who(str(d.get("delegate", "")))], [dg])
 		"shore_ban":
 			var id := str(p.get("agent", ""))
 			var vil := str(p.get("village", ""))
