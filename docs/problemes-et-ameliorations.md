@@ -109,6 +109,9 @@ chose, c'est la décision qui vaut.
   - **Décisions contraires : chacun chez soi.** Chaque décision ne vaut que là où elle s'applique. Son village l'exclut
     partout, sauf sur la rive d'un autre village qui l'a réautorisé ; un autre village ne peut l'exclure ou le réautoriser
     que sur **sa** rive.
+- **Règles d'une veillée de village** (décidé le 2 décembre) :
+  - une règle vaut pour les pêcheurs **du village**, où qu'ils pêchent, et **sur sa rive** pour tous ceux qui y pêchent ;
+  - une veillée de village ne vote plus de règle pour tout le lac ni pour le large.
 - **Un élu par village**, désigné par la même élection qu'au conseil de la vallée, à chaque saison.
 - **L'ancien rapporte aux élus les faits d'ordre public** :
   - les mensonges établis, sans nommer les témoins ;
